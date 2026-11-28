@@ -8,6 +8,9 @@ Postgres task queue for handing work between agents. Design and task list:
   `task_heartbeat`, `task_finish`, `task_crashed`, `task_reap`, `task_retry`,
   `task_cancel`.
 
+- `dispatcher/dispatcher.py`: one daemon per host. `dispatcher/probes.py` has
+  its log, git and process probes.
+
 ## Applying the SQL
 
 The files name no schema: the target comes from `search_path`. Both are safe to
@@ -34,6 +37,70 @@ Passwords come from `~/.pgpass`; never put them in files or commands.
   including failure after a crash or expired lease. The payload is the task id.
   Channels are database-wide, not per schema.
 
+## Dispatcher
+
+It listens on `agent_tasks_<AGENT>` (and polls every 60 s), runs `task_reap`,
+and runs one claimed task at a time. It needs Linux, `bash` and psycopg 3.
+
+```sh
+/usr/bin/python3 dispatcher/dispatcher.py   # configured from the environment
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AGENT` | required | Assignee to claim tasks for |
+| `PG_DSN` | required | libpq connection string; no password, use `~/.pgpass` |
+| `RUN_CMD` | required | Worker command, run with `bash -c` in the task's workdir |
+| `MAX_RUNTIME_S` | `10800` | Longest a worker may run; also exported to it |
+| `TASK_DIR` | `~/.hermes/tasks` | Briefs (`<id>.md`) and worker logs (`<id>.log`, appended per attempt) |
+| `LOG_PATH` | `~/.hermes/logs/agent.log` | Hermes log, read for the last model call |
+| `HEARTBEAT_S` | `60` | For tests only. Keep it well below a task's `lease_s` |
+
+In `RUN_CMD`, `{brief}` and `{workdir}` are replaced by shell-quoted paths; do
+not add quotes around them. A task without a workdir runs in `$HOME`. The worker
+also gets `AGENT_TASK_ID`.
+
+agent7:
+
+```sh
+RUN_CMD='timeout $MAX_RUNTIME_S hermes chat -Q -m qwen3.6-35b-a3b --provider qwen-27b -t terminal,file,postgres --max-turns 200 --yolo -q "$(cat {brief})"'
+```
+
+agent07: the same with `--provider gemma-4`. `local_agent.sh` also puts
+`~/.local/bin` on `PATH` and sets `ANDROID_HOME`; the service needs both.
+
+The toolset is `postgres`, the name of the server under `mcp_servers`, **not
+`mcp`** as in the plan. Hermes uses `-t` to choose which MCP servers to start,
+so `-t terminal,file,mcp` would not start it. This comes from reading the Hermes
+source; a real worker run has not confirmed it. The brief footer also gives a
+`psql` command. The MCP server connects with its own settings, so it must point
+at the same database and schema as `PG_DSN`.
+
+In an environment file, such as `~/.config/agent-dispatcher.env`, systemd has
+its own quoting rules: keep `RUN_CMD` single-quoted as above so that `bash`, not
+systemd, expands it.
+
+### Worker lifecycle
+
+- Every heartbeat records `progress`: `state`, `last_model_call_age_s`,
+  `gradle`, `emulator`, `branch`, `dirty`. `state` is `working` if the task's
+  log grew or `LOG_PATH` shows a model call in the last 10 minutes, otherwise
+  `idle`. `LOG_PATH` is shared, so another Hermes session's calls also count.
+- A worker that exits while its task is unfinished, even with code 0, is a
+  crash: the task is re-queued, or failed on its last attempt.
+- A cancelled or reaped task has its worker stopped at the next heartbeat. After
+  `done` or `blocked`, the worker gets at least 120 s to exit by itself.
+- Stopping a worker sends SIGTERM to its session and descendants, then SIGKILL
+  after 8 s. Leftovers of a crashed worker are stopped too. Those of a worker
+  that exits after `done` or `blocked` are left alone. A process that starts its
+  own session and outlives its parent is not found.
+- SIGTERM or SIGINT to the dispatcher stops the worker and reports a crash. This
+  uses up an attempt, so on the last one the task fails instead of re-queuing.
+  The systemd unit should use `KillMode=mixed` so the dispatcher gets the signal
+  first, with `TimeoutStopSec` of at least 30 s.
+- If the database connection drops, the worker keeps running while the
+  dispatcher reconnects. An outage longer than the lease can lose the task.
+
 ## Tests
 
 ```sh
@@ -44,4 +111,5 @@ Needs psycopg 3, pytest and access to `agent_db`. Tests run in a temporary
 `agent_tasks_test_<pid>` schema that is dropped afterwards, and use test-only
 agent names so real listeners on assignee channels are not woken. They do send
 on the shared `agent_task_events` channel. `PG_TEST_DSN` overrides the
-connection string.
+connection string. Dispatcher tests use fake `RUN_CMD`s (no model is run), need
+`psql`, and one drops its own dispatcher's database connection.
