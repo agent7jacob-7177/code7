@@ -131,30 +131,6 @@ def test_blocked_and_failed_events(db, agent, state_file):
     assert "blocked" in r.stdout.lower()
 
 
-# ── DB unreachable ───────────────────────────────────────────────────
-
-def test_db_unreachable_prints_once(state_file):
-    """When DB is unreachable, prints one line and exits 0."""
-    env = _watch_env("nonexistent_schema", state_file)
-    # Use a DSN that will definitely fail
-    env["PG_DSN"] = "host=127.0.0.1 dbname=nonexistent_db user=nonexistent"
-    import subprocess
-    r = subprocess.run(
-        [sys.executable, WATCHER],
-        capture_output=True, text=True, env=env, timeout=15,
-    )
-    assert r.returncode == 0
-    assert "can't reach agent_db" in r.stdout
-
-    # Second run: should NOT print again (state file remembers)
-    r2 = subprocess.run(
-        [sys.executable, WATCHER],
-        capture_output=True, text=True, env=env, timeout=15,
-    )
-    assert r2.returncode == 0
-    assert r2.stdout.strip() == ""
-
-
 # ── idle 15+ min alert (persists across runs) ────────────────────────
 
 def test_idle_alert_after_15_min_once(db, agent, state_file):
@@ -173,3 +149,18 @@ def test_idle_alert_after_15_min_once(db, agent, state_file):
     db.execute("""SELECT task_heartbeat(%s, 'idler:1', '{"state":"working"}'::jsonb)""", (task_id,))
     assert run_watcher(SCHEMA, state_file).stdout.strip() == ""
     assert str(task_id) not in json.load(open(state_file))["idle_since"]
+
+
+def test_db_unreachable_alerts_after_two_runs_then_recovers(state_file):
+    """One failed run is silent, the second alerts once, a third stays quiet, success prints recovery."""
+    import subprocess
+    bad = dict(os.environ, AGENT_TASK_WATCH_STATE=state_file, AGENT_TASK_SCHEMA=SCHEMA,
+               PG_DSN="host=127.0.0.1 port=1 dbname=x user=x connect_timeout=2")
+    run = lambda env: subprocess.run([sys.executable, WATCHER], capture_output=True, text=True, env=env)
+    assert run(bad).stdout.strip() == ""
+    second = run(bad).stdout
+    assert "can't reach agent_db for 2 runs" in second
+    assert run(bad).stdout.strip() == ""
+    good = dict(os.environ, AGENT_TASK_WATCH_STATE=state_file, AGENT_TASK_SCHEMA=SCHEMA)
+    assert "reachable again" in run(good).stdout
+    assert run(good).stdout.strip() == ""

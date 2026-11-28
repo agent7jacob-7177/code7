@@ -69,17 +69,29 @@ def main():
     now = time.time()
 
     # ── DB unreachable ───────────────────────────────────────────────
-    try:
-        conn = _connect()
-    except Exception as exc:
-        if not st.get("db_alerted"):
-            print(f"agent_task_watch: can't reach agent_db ({exc})")
+    # Both hosts are on Wi-Fi: retry once in-run, and alert only after 2 consecutive failed runs
+    # (a single dropped connection is noise; a down DB fails every 2-minute run).
+    conn, exc = None, None
+    for attempt in range(2):
+        try:
+            conn = _connect()
+            break
+        except Exception as e:  # noqa: BLE001 - any connect failure counts
+            exc = e
+            if attempt == 0:
+                time.sleep(5)
+    if conn is None:
+        st["db_failures"] = st.get("db_failures", 0) + 1
+        if st["db_failures"] >= 2 and not st.get("db_alerted"):
+            print(f"agent_task_watch: can't reach agent_db for {st['db_failures']} runs in a row ({exc})")
             st["db_alerted"] = True
-            save_state(state_path, st)
+        save_state(state_path, st)
         sys.exit(0)
 
-    # Reset DB-alert flag on success
-    st.pop("db_alerted", None)
+    # Reset DB-failure tracking on success
+    if st.pop("db_alerted", None):
+        print("agent_task_watch: agent_db reachable again")
+    st.pop("db_failures", None)
 
     alerts = []
 
