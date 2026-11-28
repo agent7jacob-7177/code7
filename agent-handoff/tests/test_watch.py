@@ -153,3 +153,23 @@ def test_db_unreachable_prints_once(state_file):
     )
     assert r2.returncode == 0
     assert r2.stdout.strip() == ""
+
+
+# ── idle 15+ min alert (persists across runs) ────────────────────────
+
+def test_idle_alert_after_15_min_once(db, agent, state_file):
+    """idle heartbeat_state -> no alert at first, alert once after 15 min, cleared on working."""
+    task_id = enqueue(db, title="idle test", brief="goes idle")
+    db.execute("SELECT task_claim(%s, 'idler:1')", ("test_agent_watch",))
+    db.execute("SELECT task_start(%s, 'idler:1')", (task_id,))
+    db.execute("""SELECT task_heartbeat(%s, 'idler:1', '{"state":"idle"}'::jsonb)""", (task_id,))
+    assert run_watcher(SCHEMA, state_file).stdout.strip() == ""      # just went idle
+    st = json.load(open(state_file))
+    st["idle_since"][str(task_id)] -= 20 * 60                          # pretend 20 min passed
+    json.dump(st, open(state_file, "w"))
+    r = run_watcher(SCHEMA, state_file)
+    assert f"Task #{task_id} idle for 20 min" in r.stdout
+    assert run_watcher(SCHEMA, state_file).stdout.strip() == ""      # alert only once
+    db.execute("""SELECT task_heartbeat(%s, 'idler:1', '{"state":"working"}'::jsonb)""", (task_id,))
+    assert run_watcher(SCHEMA, state_file).stdout.strip() == ""
+    assert str(task_id) not in json.load(open(state_file))["idle_since"]

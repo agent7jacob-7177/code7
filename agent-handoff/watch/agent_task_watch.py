@@ -103,19 +103,17 @@ def main():
             save_state(state_path, st)
         sys.exit(0)
 
-    # Track idle heartbeat_state tasks for the 15+ min rule
-    idle_since = {}  # task_id → at timestamp (float)
+    # Idle tracking persists across runs: {task_id: epoch when idle started}
+    idle_since = st.setdefault("idle_since", {})
 
-    for ev in unseen:
+    for ev in sorted(unseen, key=lambda e: e["id"]):
         kind = ev["kind"]
         detail = ev["detail"] or ""
         at = ev["at"]
         task_id = ev["task_id"]
 
         if kind == "done":
-            alerts.append(
-                f"Task #{task_id} done: {detail} {detail or ''}"
-            )
+            alerts.append(f"Task #{task_id} done: {detail}")
             # Include result_url — we need to fetch it
             result_url = conn.execute(
                 "SELECT result_url FROM agent_tasks WHERE id = %s",
@@ -139,24 +137,27 @@ def main():
         elif kind == "heartbeat_state":
             # Only alert on idle; track idle_since for 15+ min check
             if detail == "idle":
-                idle_since[task_id] = time.time()  # use now, not at, for freshness
-            # Non-idle state changes are silent (handled by dispatcher)
+                idle_since.setdefault(str(task_id), at.timestamp())
+            else:
+                idle_since.pop(str(task_id), None)  # back to working
 
-    # ── 2. Heartbeat_state idle lasting 15+ min ──────────────────────
-    # For each idle task, check if it's still idle on the task row.
-    # We need to query the actual task progress to verify it's still idle.
+    # ── 2. Heartbeat_state idle lasting 15+ min (alert once) ─────────
     if idle_since:
-        task_ids = list(idle_since.keys())
-        placeholders = ",".join(f"${i+1}" for i in range(len(task_ids)))
-        cur = conn.execute(
-            f"SELECT id, progress->>'state' AS st "
-            f"FROM agent_tasks WHERE id IN ({placeholders})",
-            tuple(task_ids),
-        )
-        still_idle = {r["id"]: r["st"] for r in cur}
-        for tid, idle_at in idle_since.items():
-            if still_idle.get(tid) == "idle" and (now - idle_at) > SILENT_S:
-                alerts.append(f"Task #{tid} idle for >15 min")
+        rows = conn.execute(
+            "SELECT id, status, progress->>'state' AS st FROM agent_tasks WHERE id = ANY(%s)",
+            ([int(t) for t in idle_since],),
+        ).fetchall()
+        cur_state = {str(r["id"]): (r["status"], r["st"]) for r in rows}
+        alerted = st.setdefault("idle_alerted", [])
+        for tid, idle_at in list(idle_since.items()):
+            status, pst = cur_state.get(tid, (None, None))
+            if status not in ("claimed", "running") or pst != "idle":
+                idle_since.pop(tid, None)
+                if tid in alerted:
+                    alerted.remove(tid)
+            elif now - idle_at > SILENT_S and tid not in alerted:
+                alerts.append(f"Task #{tid} idle for {int((now - idle_at) // 60)} min")
+                alerted.append(tid)
 
     # ── 3. Stale heartbeat for running tasks ─────────────────────────
     try:
