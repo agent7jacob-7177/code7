@@ -157,3 +157,17 @@ def test_events_unseen_no_events(db, schema):
     r = cli("events", "--unseen", schema=schema)
     assert r.returncode == 0
     assert "(no unseen events)" in r.stdout
+
+
+def test_add_records_me_as_creator(db, agent, schema, tmp_path):
+    """`agent-task add` stores created_by=$AGENT_TASK_ME, not the assignee."""
+    brief = tmp_path / "b.md"
+    brief.write_text("do the thing")
+    r = cli("add", "--to", agent, "--title", "via cli", "--brief-file", str(brief), schema=schema)
+    assert r.returncode == 0, r.stderr
+    task_id = int(r.stdout.strip())
+    row = db.execute("SELECT created_by, assignee, brief FROM agent_tasks WHERE id = %s",
+                     (task_id,)).fetchone()
+    assert row["created_by"] == CREATOR  # = $AGENT_TASK_ME from _cli_env
+    assert row["assignee"] == agent
+    assert row["brief"] == "do the thing"

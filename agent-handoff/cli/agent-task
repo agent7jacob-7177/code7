@@ -53,7 +53,7 @@ def cmd_add(args):
         cur = conn.execute(
             "SELECT task_enqueue(%s, %s, %s, %s, %s, %s, %s, %s)",
             (
-                args.to,  # created_by
+                os.environ.get("AGENT_TASK_ME", DEFAULT_ME),  # created_by = me
                 args.to,  # assignee
                 args.title,
                 brief,
