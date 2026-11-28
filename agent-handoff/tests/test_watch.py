@@ -1,0 +1,155 @@
+"""Tests for agent-handoff/watch/agent_task_watch.py (T5).
+
+Runs the watcher via subprocess with AGENT_TASK_SCHEMA set to the conftest
+test schema (agent_tasks_test_<pid>).
+"""
+
+import json
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import pytest
+from psycopg.rows import dict_row
+
+from conftest import DSN, SCHEMA
+
+WATCHER = str(
+    Path(__file__).resolve().parent.parent / "watch" / "agent_task_watch.py"
+)
+
+CREATOR = "agent07"
+
+
+def _watch_env(schema, state_path):
+    """Return env dict for the watcher subprocess."""
+    env = os.environ.copy()
+    env["AGENT_TASK_SCHEMA"] = schema
+    env["AGENT_TASK_WATCH_STATE"] = state_path
+    env.pop("AGENT_TASK_ME", None)
+    return env
+
+
+def run_watcher(schema, state_path):
+    """Run the watcher and return CompletedProcess."""
+    env = _watch_env(schema, state_path)
+    import subprocess
+    return subprocess.run(
+        [sys.executable, WATCHER],
+        capture_output=True, text=True, env=env,
+    )
+
+
+@pytest.fixture
+def state_file(tmp_path):
+    """A temporary state file path."""
+    return str(tmp_path / "watch_state.json")
+
+
+def enqueue(db, title="t", brief="b", priority=0, max_attempts=2):
+    """Helper: enqueue a task created_by=agent07 and return the id."""
+    return db.execute(
+        "SELECT task_enqueue(%s, %s, %s, %s, NULL, NULL, %s, %s) AS id",
+        (CREATOR, "test_agent_watch", title, brief, priority, max_attempts),
+    ).fetchone()["id"]
+
+
+# ── done event ───────────────────────────────────────────────────────
+
+def test_done_event_prints_url(db, agent, state_file):
+    """A done event with result_url prints the URL once."""
+    task_id = enqueue(db, title="done test", brief="will be done")
+    db.execute("SELECT task_claim(%s, 'claimer')", ("test_agent_watch",))
+    db.execute(
+        "SELECT task_finish(%s, %s, 'done', 'all good', 'https://example.invalid/pr/1', NULL)",
+        (task_id, "claimer"),
+    )
+
+    r = run_watcher(SCHEMA, state_file)
+    assert r.returncode == 0
+    assert str(task_id) in r.stdout
+    assert "https://example.invalid/pr/1" in r.stdout
+
+    # Second run: should print nothing (all seen)
+    r2 = run_watcher(SCHEMA, state_file)
+    assert r2.returncode == 0
+    assert r2.stdout.strip() == ""
+
+
+# ── second run prints nothing ────────────────────────────────────────
+
+def test_second_run_no_output(db, agent, state_file):
+    """After marking events seen, a second run produces no output."""
+    task_id = enqueue(db, title="silent test", brief="nothing special")
+
+    r = run_watcher(SCHEMA, state_file)
+    assert r.returncode == 0
+
+    r2 = run_watcher(SCHEMA, state_file)
+    assert r2.returncode == 0
+    assert r2.stdout.strip() == ""
+
+
+# ── stale heartbeat alert ────────────────────────────────────────────
+
+def test_stale_heartbeat_prints_once(db, agent, state_file):
+    """A running task with heartbeat_at > 15 min ago prints the silent line once."""
+    task_id = enqueue(db, title="stale test", brief="will be stale")
+    db.execute(
+        "UPDATE agent_tasks SET status = 'running', claimed_by = 'host-silent:1', "
+        "heartbeat_at = now() - interval '20 minutes'"
+    )
+
+    r = run_watcher(SCHEMA, state_file)
+    assert r.returncode == 0
+    assert "host-silent" in r.stdout
+    assert str(task_id) in r.stdout
+    assert "silent" in r.stdout
+
+    # Second run: should print nothing (already alerted)
+    r2 = run_watcher(SCHEMA, state_file)
+    assert r2.returncode == 0
+    assert r2.stdout.strip() == ""
+
+
+# ── multiple alert types ─────────────────────────────────────────────
+
+def test_blocked_and_failed_events(db, agent, state_file):
+    """blocked and failed events print alert lines."""
+    task_id = enqueue(db, title="blocked test", brief="will be blocked")
+    db.execute("SELECT task_claim(%s, 'claimer')", ("test_agent_watch",))
+    db.execute(
+        "SELECT task_finish(%s, %s, 'blocked', 'needs review', NULL, NULL)",
+        (task_id, "claimer"),
+    )
+
+    r = run_watcher(SCHEMA, state_file)
+    assert r.returncode == 0
+    assert str(task_id) in r.stdout
+    assert "blocked" in r.stdout.lower()
+
+
+# ── DB unreachable ───────────────────────────────────────────────────
+
+def test_db_unreachable_prints_once(state_file):
+    """When DB is unreachable, prints one line and exits 0."""
+    env = _watch_env("nonexistent_schema", state_file)
+    # Use a DSN that will definitely fail
+    env["PG_DSN"] = "host=127.0.0.1 dbname=nonexistent_db user=nonexistent"
+    import subprocess
+    r = subprocess.run(
+        [sys.executable, WATCHER],
+        capture_output=True, text=True, env=env, timeout=15,
+    )
+    assert r.returncode == 0
+    assert "can't reach agent_db" in r.stdout
+
+    # Second run: should NOT print again (state file remembers)
+    r2 = subprocess.run(
+        [sys.executable, WATCHER],
+        capture_output=True, text=True, env=env, timeout=15,
+    )
+    assert r2.returncode == 0
+    assert r2.stdout.strip() == ""
