@@ -32,6 +32,9 @@ RETURNS agent_tasks LANGUAGE plpgsql SET search_path FROM CURRENT AS $$
 DECLARE
   t agent_tasks;
 BEGIN
+  IF coalesce(p_claimer, '') = '' THEN
+    RAISE EXCEPTION 'task_claim: claimer must be non-empty (a NULL claimer could never be reaped)';
+  END IF;
   UPDATE agent_tasks
      SET status = 'claimed', attempt = attempt + 1, claimed_by = p_claimer,
          lease_until = now() + make_interval(secs => lease_s), updated_at = now()
