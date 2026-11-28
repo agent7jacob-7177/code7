@@ -228,11 +228,12 @@ class Dispatcher:
         if size > worker.log_size:
             worker.log_size, worker.grew_at = size, now
         age = probes.last_model_call_age_s(self.config.log_path)
+        gradle = probes.gradle_running()  # a long, quiet ./gradlew build is still work
         working = ((worker.grew_at is not None and now - worker.grew_at < ACTIVE_S)
-                   or (age is not None and age < ACTIVE_S))
+                   or (age is not None and age < ACTIVE_S) or gradle)
         branch, dirty = probes.git_status(worker.workdir)
         return {"state": "working" if working else "idle", "last_model_call_age_s": age,
-                "gradle": probes.gradle_running(), "emulator": probes.emulator_up(),
+                "gradle": gradle, "emulator": probes.emulator_up(),
                 "branch": branch, "dirty": dirty}
 
     def heartbeat(self):
