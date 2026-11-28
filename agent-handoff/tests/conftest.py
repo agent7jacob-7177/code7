@@ -1,0 +1,67 @@
+"""Fixtures: every test runs inside a throwaway schema agent_tasks_test_<pid>.
+
+search_path contains only that schema (never public), so unqualified DDL/DML
+cannot reach real objects. The password comes from ~/.pgpass via libpq.
+"""
+import os
+from pathlib import Path
+
+import psycopg
+import pytest
+from psycopg import sql
+from psycopg.rows import dict_row
+
+SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
+SQL_FILES = ("001_tasks.sql", "002_functions.sql")
+SCHEMA = f"agent_tasks_test_{os.getpid()}"
+DSN = os.environ.get("PG_TEST_DSN", "host=10.131.1.219 dbname=agent_db user=agent07")
+
+
+def _connect():
+    conn = psycopg.connect(DSN, autocommit=True, row_factory=dict_row, connect_timeout=10)
+    # Timeouts make a blocking claim fail the test instead of hanging it.
+    conn.execute("SET lock_timeout = '5s'")
+    conn.execute("SET statement_timeout = '30s'")
+    conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(SCHEMA)))
+    return conn
+
+
+@pytest.fixture(scope="session")
+def schema():
+    ident = sql.Identifier(SCHEMA)
+    with _connect() as conn:
+        conn.execute(sql.SQL("CREATE SCHEMA {}").format(ident))
+        try:
+            for name in SQL_FILES:
+                conn.execute((SQL_DIR / name).read_text())
+            yield SCHEMA
+        finally:
+            conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(ident))
+
+
+@pytest.fixture
+def connect(schema):
+    """Factory for extra connections; all are closed after the test."""
+    opened = []
+
+    def factory():
+        opened.append(_connect())
+        return opened[-1]
+
+    yield factory
+    for conn in opened:
+        conn.close()
+
+
+@pytest.fixture
+def db(connect):
+    conn = connect()
+    conn.execute("TRUNCATE agent_task_events, agent_tasks")
+    return conn
+
+
+@pytest.fixture
+def agent():
+    # NOTIFY channels are database-wide, not per schema: use a name that no
+    # real dispatcher listens on.
+    return f"test_agent_{os.getpid()}"
