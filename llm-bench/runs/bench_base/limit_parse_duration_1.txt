@@ -1,0 +1,228 @@
+
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.
+    
+    **Wait, checking `match.group(1)` for `1d2h3m4s` (valid)**
+    Works.

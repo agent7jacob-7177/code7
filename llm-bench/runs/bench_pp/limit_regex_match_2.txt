@@ -1,0 +1,166 @@
+t.
+
+I'll output the code now.
+
+```python
+def is_match(s: str, p: str) -> bool:
+    m = len(s)
+    n = len(p)
+    
+    # dp[i][j] will be True if s[:i] matches p[:j]
+    # Initialize DP table with False
+    dp = [[False] * (n + 1) for _ in range(m + 1)]
+    
+    # Base case: empty string matches empty pattern
+    dp[0][0] = True
+    
+    # Fill the first row (empty string s) for patterns that can match empty string
+    # e.g., "a*", ".*"
+    for j in range(1, n + 1):
+        if p[j-1] == '*':
+            # '*' matches zero of preceding element. 
+            # Check if pattern without '*' and preceding element matches empty string.
+            if j >= 2:
+                dp[0][j] = dp[0][j-2]
+
+    # Fill the rest of the DP table
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            # Case 1: Current character in pattern is not '*'
+            if p[j-1] != '*':
+                # Check match and propagate from diagonal (dp[i-1][j-1])
+                if p[j-1] == s[i-1] or p[j-1] == '.':
+                    dp[i][j] = dp[i-1][j-1]
+            else:
+                # Case 2: Current character is '*'
+                # '*' modifies the preceding element at p[j-2]
+                
+                # Option A: Zero occurrences of preceding element.
+                # Check if s[:i] matches p[:j-2] (ignoring '*' and preceding char).
+                if j >= 2 and dp[i][j-2]:
+                    dp[i][j] = True
+                
+                # Option B: One or more occurrences of preceding element.
+                # Current char in s must match the element before '*'.
+                # If it matches, we consume one char from s (i-1) and check if rest matches p[:j].
+                elif j >= 2:
+                    prev_char = p[j-2]
+                    if (prev_char == s[i-1] or prev_char == '.') and dp[i-1][j]:
+                        dp[i][j] = True
+
+    return dp[m][n]
+```
+Double check indentation in the `else` block.
+The `elif` is inside the `else` of `if p[j-1] != '*'`.
+Yes.
+Structure:
+```python
+            if p[j-1] != '*':
+                ...
+            else:
+                if ...:
+                    ...
+                elif ...:
+                    ...
+```
+Yes.
+
+Wait, if I use `elif` inside `else`, it is attached to the `if` inside `else`.
+Correct.
+
+One tiny thing:
+In Option B logic: `dp[i-1][j]`.
+Is it possible `dp[i-1][j]` is False but we still match?
+No, if we consume a char from `s`, we must have matched the rest of `s` with `p` (including the `*`).
+Wait. `dp[i-1][j]` means `s[:i-1]` matches `p[:j]`.
+If `s[:i]` matches `p[:j]` via "one or more" logic:
+We match `s[i-1]` with `prev_char` (part of `*`).
+Then we need `s[:i-1]` to match `p[:j]`.
+Wait. `p[:j]` ends with `*`.
+If `s[:i-1]` matches `p[:j]`, it means the remaining string matches the pattern ending in `*`.
+This implies we can match more characters.
+Yes, this is correct. The `*` allows repeated matching.
+So if `s[:i-1]` already matched `p[:j]` (which ends in `*`), then adding one more char that matches the element before `*` means `s[:i]` also matches `p[:j]`.
+Example: `s="aa"`, `p="a*"`.
+`i=1` ('a'). `dp[1][2]` (matches "a") becomes True via Option B (using `dp[0][2]`=T).
+Wait, for `i=1`:
+Option A: `dp[1][0]` (F).
+Option B: match('a','a') and `dp[0][2]` (T). -> T.
+So `dp[1][2]` is T. "a" matches "a*".
+Now `i=2` ('a'). `s="aa"`.
+Option A: `dp[2][0]` (F).
+Option B: match('a','a') and `dp[1][2]` (T). -> T.
+So `dp[2][2]` is T. "aa" matches "a*".
+Logic holds.
+
+Example: `s="ab"`, `p="a*"`.
+`i=1` ('a'). `dp[1][2]` = T.
+`i=2` ('b').
+Option A: `dp[2][0]` (F).
+Option B: match('b','a')? No.
+So `dp[2][2]` = F. "ab" does not match "a*". Correct.
+
+Looks consistent.
+
+```python
+def is_match(s: str, p: str) -> bool:
+    m = len(s)
+    n = len(p)
+    
+    # dp[i][j] will be True if s[:i] matches p[:j]
+    # Initialize DP table with False
+    dp = [[False] * (n + 1) for _ in range(m + 1)]
+    
+    # Base case: empty string matches empty pattern
+    dp[0][0] = True
+    
+    # Fill the first row (empty string s) for patterns that can match empty string
+    # e.g., "a*", ".*"
+    for j in range(1, n + 1):
+        if p[j-1] == '*':
+            # '*' matches zero of preceding element. 
+            # Check if pattern without '*' and preceding element matches empty string.
+            if j >= 2:
+                dp[0][j] = dp[0][j-2]
+
+    # Fill the rest of the DP table
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            # Case 1: Current character in pattern is not '*'
+            if p[j-1] != '*':
+                # Check match and propagate from diagonal (dp[i-1][j-1])
+                if p[j-1] == s[i-1] or p[j-1] == '.':
+                    dp[i][j] = dp[i-1][j-1]
+            else:
+                # Case 2: Current character is '*'
+                # '*' modifies the preceding element at p[j-2]
+                
+                # Option A: Zero occurrences of preceding element.
+                # Check if s[:i] matches p[:j-2] (ignoring '*' and preceding char).
+                if j >= 2 and dp[i][j-2]:
+                    dp[i][j] = True
+                
+                # Option B: One or more occurrences of preceding element.
+                # Current char in s must match the element before '*'.
+                # If it matches, we consume one char from s (i-1) and check if rest matches p[:j].
+                elif j >= 2:
+                    prev_char = p[j-2]
+                    if (prev_char == s[i-1] or prev_char == '.') and dp[i-1][j]:
+                        dp[i][j] = True
+
+    return dp[m][n]
+```
+The logic seems flawless.
+
+One check: "Must run in polynomial time."
+$O(MN)$ is polynomial.
+Is there a faster way? $O(M \cdot N)$ is optimal for this DP approach. There are backtracking approaches that can be exponential, but DP guarantees polynomial.
+
+Final Code Block preparation.
+
+```python
+def is_match(s: str, p: str) -> bool:
+    m = len(s)
+    n = len(p)
+    
+    # dp[i][j] will be True if s[:i] matches p[:j]

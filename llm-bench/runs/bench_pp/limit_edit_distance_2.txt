@@ -1,0 +1,161 @@
+
+Actually, if you have a path from $s$ to $t$, can you get a path to $t'$ (prefix)?
+Yes, just stop editing when you match $t'$. But edit operations are global.
+However, standard property: $d(s, t)$ is non-decreasing with respect to length of $t$?
+Let's check "a" vs "b" (1) and "a" vs "bc" (2). Yes.
+"a" vs "c" (1) and "a" vs "cd" (2). Yes.
+"a" vs "z" (1) and "a" vs "za" (1). Equal.
+"a" vs "z" (1) and "a" vs "zaz" (2). Yes.
+It seems generally non-decreasing.
+Is there a counter example?
+$s="abc"$. $t_1="abd"$ ($d=1$). $t_2="abde"$ ($d=2$).
+Seems consistent.
+So `prev[j-1]` (diagonal) is likely smaller than `prev[j]+1` and `curr[j-1]+1`.
+Actually `prev[j]` is `dp[i-1][j]`. `prev[j-1]` is `dp[i-1][j-1]`.
+Is `dp[i-1][j] >= dp[i-1][j-1]`?
+Distance from fixed string $A$ to $B[j]$ vs $B[j-1]$.
+Since $B[j]$ has one more char, distance should be $\ge$.
+So `prev[j] >= prev[j-1]`.
+Similarly `curr[j-1] >= prev[j-1]`?
+`curr[j-1]` is `dp[i][j-1]`. `prev[j-1]` is `dp[i-1][j-1]`.
+Distance from $A[i]$ to $B[j-1]$ vs $A[i-1]$ to $B[j-1]$.
+Since $A[i]$ has one more char, distance should be $\ge$.
+So `curr[j-1] >= prev[j-1]`.
+Thus `prev[j-1]` is the minimum.
+So optimization holds.
+
+One tiny thing:
+`curr` list allocation.
+`curr = [0] * (m + 1)`
+Is it faster to reuse the same list object?
+In swap `prev, curr = curr, prev`, we just swap references.
+The list object that was `prev` is now `curr`.
+It contains old data.
+But we overwrite it completely.
+So no need to reallocate.
+Wait, initially `curr` is `[0]*(m+1)`.
+After first iteration, `curr` (old `prev`) has values `0..m`.
+We overwrite it.
+Next iteration, `curr` (old `curr`) has values from row 1.
+We overwrite it.
+So yes, reusing list objects is efficient.
+
+Wait, `curr` needs to be initialized?
+Yes, before loop.
+But after swap, `curr` points to a valid list (either the initial buffer or the previous `prev`).
+Both are size `m+1`.
+So it's fine.
+
+One check: `range(1, m + 1)` creates an iterator.
+Accessing `b[j-1]` inside loop.
+If `b` is very large, indexing is fast.
+But if `b` is huge (like $10^5$), this might be slow?
+Constraint says 1000 chars. So no problem.
+
+Final code structure:
+
+```python
+def edit_distance(a: str, b: str) -> int:
+    n = len(a)
+    m = len(b)
+    
+    # Optimization: Swap if b is longer to minimize space complexity
+    if len(b) > len(a):
+        a, b = b, a
+        n, m = m, n
+    
+    # DP initialization
+    # prev represents the previous row (distance for prefixes of length i-1)
+    # curr represents the current row being computed (distance for prefixes of length i)
+    prev = list(range(m + 1))
+    curr = [0] * (m + 1)
+    
+    for i in range(1, n + 1):
+        curr[0] = i
+        char_a = a[i-1]
+        
+        for j in range(1, m + 1):
+            if char_a == b[j-1]:
+                curr[j] = prev[j-1]
+            else:
+                # Compute min(delete, insert, substitute) + 1
+                # delete: prev[j] (cost 1)
+                # insert: curr[j-1] (cost 1)
+                # substitute: prev[j-1] (cost 1)
+                
+                # Manual min for performance
+                val = prev[j]
+                if curr[j-1] < val:
+                    val = curr[j-1]
+                if prev[j-1] < val:
+                    val = prev[j-1]
+                curr[j] = 1 + val
+        
+        # Swap rows
+        prev, curr = curr, prev
+
+    return prev[m]
+```
+
+Wait, `curr` is `[0]*(m+1)`.
+In the first iteration (`i=1`), we write to `curr`.
+Then swap. `prev` points to computed row 1. `curr` points to old `prev` (row 0 data).
+In iteration `i=2`, we write to `curr` (overwriting row 0 data).
+Wait, `curr` (which is row 0 data) has length `m+1`.
+We overwrite indices `0` to `m`.
+Is it possible that `curr` had some values at index `> m`? No.
+Is it possible we read from `curr` at index `j-1` before writing?
+We write `curr[0]` then loop `j=1..m`.
+So when computing `curr[j]`, `curr[j-1]` is already written in this pass.
+Wait, `curr` is the list we are writing into.
+But wait.
+In iteration `i=2`, `curr` holds row 0 data (values `0, 1, ..., m`).
+We set `curr[0] = 2`.
+Loop `j=1`: compute `curr[1]`. Reads `curr[0]` (which is 2). OK.
+Loop `j=2`: compute `curr[2]`. Reads `curr[1]` (just computed). OK.
+But wait, `curr` also holds row 0 data at indices $> j$?
+We don't read `curr[k]` for $k > j$. We only read `curr[j-1]`.
+And we write `curr[j]`.
+So we are overwriting the list in place as we go?
+Yes.
+But wait, `prev` is read. `prev` holds row 1 data (from previous swap).
+Row 1 data is intact because we only write to `curr`.
+So yes, it works.
+
+Wait, check the very first iteration.
+`curr` initialized to `[0]*(m+1)`.
+`prev` is `[0, 1, ..., m]`.
+Loop `i=1`.
+`curr[0] = 1`.
+`j=1`: compute `curr[1]`. Reads `curr[0]=1`, `prev[1]=1`, `prev[0]=0`.
+Wait. `prev[1]` is 1. `prev[0]` is 0.
+If chars match, `curr[1] = prev[0] = 0`.
+If not, `val = min(prev[1], curr[0], prev[0]) = min(1, 1, 0) = 0`. `curr[1] = 1`.
+Wait, if chars don't match, `curr[1]` should be 1 (substitute 'a' with 'b' cost 1).
+If chars match, `curr[1]` should be 0.
+Correct.
+After loop, swap. `prev` has row 1. `curr` has row 0 data (garbage now).
+Next iteration `i=2`.
+`curr[0] = 2`.
+Compute `curr[1]`. Reads `curr[0]=2`, `prev[1]` (row 1 val), `prev[0]` (row 1 val at 0).
+Wait, `prev[0]` is distance from empty prefix of `a` to `b[:1]`.
+Row 1 corresponds to `a[:1]`.
+`prev[0]` should be distance `a[:1]` vs `""`. Which is 1.
+Wait, in row 1 calculation: `curr[0]` was set to 1. Then swapped.
+So `prev[0]` is 1. Correct.
+Wait, `prev` array after swap holds values `[1, val1, val2, ...]`.
+Yes.
+
+Wait, `curr` (buffer) holds old row 0 data `[0, 1, 2, ..., m]`.
+In iteration 2, we overwrite `curr[0]` to 2.
+Then compute `curr[1]`.
+We read `curr[0]` (which is 2).
+But wait, `curr[0]` in row 1 calculation was 1.
+Now it's 2.
+Is that correct?
+Yes, distance from `a[:2]` to `""` is 2.
+So we are correctly updating the buffer.
+
+Wait, but `curr` (buffer) had values at indices $> j$.
+E.g., `curr[5]` was 5.
+When computing `curr[1]`,

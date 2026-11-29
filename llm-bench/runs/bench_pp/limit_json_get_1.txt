@@ -1,0 +1,168 @@
+1
+                end = path.find(']', j)
+                if end == -1:
+                    return default
+                
+                num_str = path[j:end]
+                try:
+                    idx = int(num_str)
+                except ValueError:
+                    return default
+                
+                ops.append(('index', idx))
+                i = end + 1
+            else:
+                j = i
+                while j < n and path[j] not in '.[':
+                    j += 1
+                
+                key = path[i:j]
+                ops.append(('key', key))
+                
+                if j < n:
+                    if path[j] == '.':
+                        i = j + 1
+                    elif path[j] == '[':
+                        i = j
+                    else:
+                        break
+                else:
+                    break
+        
+        curr = obj
+        for op_type, op_val in ops:
+            if op_type == 'key':
+                if isinstance(curr, dict):
+                    if op_val in curr:
+                        curr = curr[op_val]
+                    else:
+                        return default
+                else:
+                    return default
+            elif op_type == 'index':
+                if isinstance(curr, list):
+                    try:
+                        curr = curr[op_val]
+                    except IndexError:
+                        return default
+                else:
+                    return default
+        
+        return curr
+    ```
+    
+    Wait, `isinstance(curr, list)` might be too strict? JSON arrays are lists. But maybe tuples? I'll stick to list as per prompt "lists".
+    Also, checking `op_val in curr` for dict is O(1).
+    
+    **Double Check Logic for Path `'a[0]'` where `obj['a']` is a dict.**
+    Ops: `[('key', 'a'), ('index', 0)]`.
+    1. Key 'a'. `curr` becomes dict.
+    2. Index 0. `curr` is dict. `isinstance(curr, list)` is False. Returns default.
+    Correct behavior (index access on dict fails).
+    
+    **Double Check Logic for Path `'a.0'` where `obj['a']` is a list.**
+    Ops: `[('key', 'a'), ('key', '0')]`.
+    1. Key 'a'. `curr` becomes list.
+    2. Key '0'. `curr` is list. `isinstance(curr, dict)` is False. Returns default.
+    Correct behavior (key access on list fails).
+    
+    **Wait**, what if `obj['a']` is a list, and we want to access index 0? Path should be `'a[0]'`.
+    If path is `'a.0'`, it tries to access key '0'. List doesn't have key '0' (keys are integers). So default. Correct.
+    
+    **Wait**, what if `obj['a']` is a dict with key `'0'`? Path `'a.0'`.
+    Ops: `[('key', 'a'), ('key', '0')]`.
+    1. Key 'a'. `curr` becomes dict.
+    2. Key '0'. `curr` is dict. Check if '0' in dict. If yes, return value.
+    Correct.
+    
+    **One Edge Case:** `path` contains characters that are not valid?
+    The parser handles alphanumeric and special chars inside keys.
+    
+    **Optimization Note:**
+    Instead of building `ops` list, we can traverse immediately?
+    Maybe, but parsing first is cleaner for error handling (e.g., malformed bracket).
+    Given path length is small, memory overhead is negligible.
+    
+    **Refining the code to be compact and clean.**
+    
+    ```python
+    def json_get(obj, path: str, default=None):
+        if not path:
+            return obj
+        
+        # Parse path into a list of (type, value) tuples
+        # type is 'k' for key, 'i' for index
+        steps = []
+        i = 0
+        n = len(path)
+        
+        while i < n:
+            if path[i] == '[':
+                # Parse index [int]
+                j = i + 1
+                end = path.find(']', j)
+                if end == -1: return default
+                
+                try:
+                    idx = int(path[j:end])
+                except ValueError: return default
+                
+                steps.append(('i', idx))
+                i = end + 1
+            else:
+                # Parse key (chars until . or [)
+                j = i
+                while j < n and path[j] not in '.[':
+                    j += 1
+                
+                key = path[i:j]
+                steps.append(('k', key))
+                
+                if j < n:
+                    if path[j] == '.':
+                        i = j + 1
+                    elif path[j] == '[':
+                        i = j
+                    else:
+                        break
+                else:
+                    break
+        
+        curr = obj
+        for typ, val in steps:
+            if typ == 'k':
+                if isinstance(curr, dict):
+                    if val in curr:
+                        curr = curr[val]
+                    else:
+                        return default
+                else:
+                    return default
+            elif typ == 'i':
+                if isinstance(curr, list):
+                    try:
+                        curr = curr[val]
+                    except IndexError:
+                        return default
+                else:
+                    return default
+                    
+        return curr
+    ```
+    
+    Wait, `path[j] not in '.['`.
+    If path is `'a.b'`, `j` stops at `.`. Key 'a'. `path[j]` is `.`. `i` becomes `j+1`.
+    Next iter `i` at `b`. Not `[`. Scan key. Stops at end. Key 'b'.
+    Wait, in `'a.b'`, after processing 'a', `i` moves to index of `b` (which is 2).
+    Loop continues. `path[2]` is 'b'. Not `[`.
+    Inner while `j` starts at 2. `path[2]`='b' (not in `. [`). `j` increments to 3.
+    `path[3]` out of bounds? Length is 3 ('a', '.', 'b'). Indices 0,1,2.
+    Wait, `'a.b'` length is 3.
+    Indices: 0:'a', 1:'.', 2:'b'.
+    Step 1: `i=0`. Scan 'a'. Stops at 1. Key 'a'. `path[1]`='.'. `i`=2.
+    Step 2: `i=2`. Scan 'b'. `j` starts 2. `path[2]`='b'. `j` becomes 3.
+    Loop ends (`j < n` false). Key 'b'. Append.
+    `if j < n`: 3 < 3 False. Break.
+    Result: `[('k', 'a'), ('k', 'b')]`. Correct.
+    
+    Wait, what about `'a[0]'`?

@@ -1,0 +1,205 @@
+   min_val = substitute_cost
+                
+                curr[j] = 1 + min_val
+        
+        # Swap rows: prev becomes the current row for the next iteration.
+        # curr becomes the buffer for the next row (will be overwritten).
+        prev, curr = curr, prev
+
+    # The result is in the last cell of the previous row (which holds the last computed row).
+    return prev[m]
+```
+Wait, the swap logic comment.
+`prev, curr = curr, prev`.
+After swap, `prev` holds the row we just computed (which is `curr` before swap).
+Yes.
+And `curr` holds the old `prev` row (garbage).
+In next iteration, we overwrite `curr`.
+Yes.
+Wait, `curr` is used as the target for writing.
+In iteration `i`, we write to `curr`.
+Then we swap.
+So `prev` points to the computed row.
+In iteration `i+1`, we write to `curr` (which is the old `prev`).
+Wait.
+If we swap at end of loop `i`, `prev` points to row `i`.
+Next loop `i+1`, we write to `curr`.
+But `curr` points to row `i-1` (since `prev` was row `i-1` before swap? No).
+Let's trace references.
+Start: `prev` -> Row0. `curr` -> Buffer.
+Loop 1: Write to `curr` (Buffer). `curr` -> Row1.
+Swap: `prev` -> Row1. `curr` -> Row0.
+Loop 2: Write to `curr` (Row0). `curr` -> Row2.
+Swap: `prev` -> Row2. `curr` -> Row1.
+Loop 3: Write to `curr` (Row1). `curr` -> Row3.
+Swap: `prev` -> Row3. `curr` -> Row2.
+...
+Loop n: Write to `curr` (Row n-1). `curr` -> Row n.
+Swap: `prev` -> Row n. `curr` -> Row n-1.
+Return `prev[m]`.
+Yes. `prev` holds Row n.
+Correct.
+
+Wait, inside loop `i`, we read `prev`.
+In Loop 1, `prev` is Row0. Correct.
+In Loop 2, `prev` is Row1. Correct.
+So logic is sound.
+
+One minor thing: `curr` list reuse.
+In Loop 2, we write to `curr` (which is Row0).
+We overwrite `curr[0]`, `curr[1]`, etc.
+Do we read any value from `curr` that hasn't been overwritten?
+We read `curr[j-1]`.
+For `j=1`, read `curr[0]`. Overwritten.
+For `j=2`, read `curr[1]`. Overwritten in step `j=1`.
+So we only read overwritten values.
+Safe.
+
+Wait, `curr[j-1]` is read.
+If `j=1`, `curr[0]` is read.
+Is `curr[0]` overwritten before read?
+Yes, `curr[0] = i` is at start of loop.
+So safe.
+
+Final code looks solid.
+
+One detail: `enumerate(a, 1)`.
+If `a` is empty, loop doesn't run.
+But `m=0` check returns early.
+If `a` not empty, loop runs.
+Safe.
+
+Wait, if `a` is not empty, `n > 0`.
+If `b` is empty, `m=0`.
+`prev` = `[0]`.
+`curr` = `[0]`.
+Loop `i` 1..n.
+`curr[0] = i`.
+Inner loop `j` 1..0 (doesn't run).
+Swap `prev`, `curr`. `prev` becomes `[i]`.
+End loop.
+Return `prev[0]` (since `m=0`).
+`prev[0]` is `n`.
+Correct.
+
+Double check: `prev[m]` access.
+If `m=0`, `prev[0]`.
+If `m>0`, `prev[m]`.
+List `prev` has size `m+1`.
+Indices 0..m.
+Safe.
+
+I'm confident.
+
+```python
+def edit_distance(a: str, b: str) -> int:
+    # Optimization: Ensure 'b' is the shorter string to minimize space usage.
+    if len(a) < len(b):
+        a, b = b, a
+    
+    n = len(a)
+    m = len(b)
+    
+    # If the shorter string is empty, the distance is the length of the longer string.
+    if m == 0:
+        return n
+    
+    # If the strings are identical, the distance is 0.
+    if a == b:
+        return 0
+
+    # prev_row stores the edit distances for the previous character of 'a'.
+    # Initialize with distances for an empty prefix of 'a' (i.e., matching 'a[:0]' with 'b[:j]').
+    prev = list(range(m + 1))
+    
+    # curr_row will store the edit distances for the current character of 'a'.
+    curr = [0] * (m + 1)
+    
+    # Iterate over each character of 'a' (the longer string).
+    for i, char_a in enumerate(a, 1):
+        curr[0] = i
+        
+        for j, char_b in enumerate(b, 1):
+            if char_a == char_b:
+                curr[j] = prev[j-1]
+            else:
+                # Cost = 1 + min(delete, insert, substitute)
+                # delete: prev[j]     (removing char from 'a')
+                # insert: curr[j-1]   (adding char to 'a')
+                # substitute: prev[j-1] (replacing char in 'a')
+                
+                # Manual min for performance
+                v1 = prev[j]
+                v2 = curr[j-1]
+                v3 = prev[j-1]
+                
+                if v1 < v2:
+                    min_val = v1
+                else:
+                    min_val = v2
+                
+                if v3 < min_val:
+                    min_val = v3
+                
+                curr[j] = 1 + min_val
+        
+        # Swap rows
+        prev, curr = curr, prev
+
+    return prev[m]
+```
+The variable naming `v1`, `v2`, `v3` is clear enough.
+Comments explain logic.
+Complexity is optimal.
+
+One check: "handle strings of 1000 characters in a few seconds".
+My code is $O(N^2)$ time, $O(N)$ space.
+For 1000 chars, operations $\approx 10^6$.
+Python overhead might make it $10^7$ cycles.
+0.01 seconds.
+Very safe.
+
+Final check on requirements:
+- Python 3 code.
+- `edit_distance(a: str, b: str) -> int`.
+- Single code block.
+- No tests/example usage.
+
+The code looks good.
+
+One small thing: `curr` list allocation.
+`curr = [0] * (m + 1)`.
+If `m` is large (1000), this is fast.
+If `m` is small, fast.
+No issue.
+
+I will output the code now.
+
+```python
+def edit_distance(a: str, b: str) -> int:
+    # Optimization: Ensure 'b' is the shorter string to minimize space complexity.
+    # This reduces the space complexity from O(N*M) to O(min(N, M)).
+    if len(a) < len(b):
+        a, b = b, a
+    
+    n = len(a)
+    m = len(b)
+    
+    # If the shorter string is empty, the distance is the length of the longer string.
+    if m == 0:
+        return n
+    
+    # If strings are identical, distance is 0.
+    if a == b:
+        return 0
+
+    # prev stores the distances for the previous row (prefix of 'a' of length i-1).
+    # Initialize with distances for empty prefix of 'a' (row 0).
+    # prev[j] represents distance between "" and b[:j], which is j.
+    prev = list(range(m + 1))
+    
+    # curr will store the distances for the current row (prefix of 'a' of length i).
+    curr = [0] * (m + 1)
+    
+    # Iterate over each character of 'a' (the longer string).
+    # i

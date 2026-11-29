@@ -1,0 +1,151 @@
+tern = word[:i] + '*' + word[i+1:]
+                adj[pattern].append(word)
+        
+        queue = collections.deque([(begin, 1)])
+        visited = {begin}
+        
+        while queue:
+            curr, dist = queue.popleft()
+            
+            if curr == end:
+                return dist
+            
+            # Generate neighbors
+            # If curr is not in words, it won't be in adj keys, but we generate patterns
+            # and check if they exist in adj.
+            
+            # Optimization: 
+            # If curr is not in word_set, we can't look up patterns in adj efficiently?
+            # Actually we can, but we have to generate patterns.
+            # Generating patterns is O(L).
+            # Checking adj is O(L) (hashing).
+            # Total O(L^2).
+            # This is acceptable.
+            
+            for i in range(len(curr)):
+                pattern = curr[:i] + '*' + curr[i+1:]
+                if pattern in adj:
+                    for neighbor in adj[pattern]:
+                        if neighbor not in visited:
+                            if neighbor == end:
+                                return dist + 1
+                            visited.add(neighbor)
+                            queue.append((neighbor, dist + 1))
+                            
+        return 0
+    ```
+    
+    **Wait, `if pattern in adj` check.**
+    `adj` is a `defaultdict`.
+    Accessing `adj[pattern]` creates an empty list if key missing.
+    This might increase memory usage?
+    If we access many missing patterns, `adj` grows.
+    Better to use `if pattern in adj` or `adj.get(pattern)`.
+    `if pattern in adj` checks existence without creating entry.
+    Or `neighbors = adj.get(pattern)`?
+    `defaultdict` doesn't have `get` that behaves like dict?
+    Actually `defaultdict` inherits `get` from `dict`, which doesn't create default.
+    So `neighbors = adj.get(pattern)` is safe and efficient.
+    If `pattern` not in `adj`, `neighbors` is `None`.
+    Then check `if neighbors:`.
+    This avoids creating empty lists in `adj`.
+    
+    **Refined Loop:**
+    ```python
+            for i in range(len(curr)):
+                pattern = curr[:i] + '*' + curr[i+1:]
+                neighbors = adj.get(pattern)
+                if neighbors:
+                    for neighbor in neighbors:
+                        if neighbor not in visited:
+                            if neighbor == end:
+                                return dist + 1
+                            visited.add(neighbor)
+                            queue.append((neighbor, dist + 1))
+    ```
+    Wait, `adj` is `defaultdict(list)`.
+    `adj.get(pattern)` works?
+    Yes, `defaultdict` object has `get` method from `dict`.
+    It returns `None` if key missing, unlike `__getitem__` which creates default.
+    So this is safe.
+    
+    **Wait, `visited` check optimization.**
+    If `neighbor` is `end`, we return.
+    But we should check `if neighbor not in visited` first?
+    Yes.
+    But if `neighbor` is `end`, and `end` is in `visited`?
+    If `end` was visited, we would have returned already?
+    Wait, if `end` is in `visited`, it means we reached `end` before?
+    If we reached `end` before, we would have returned.
+    So `end` cannot be in `visited` unless we missed the return.
+    But we check `if neighbor == end` immediately.
+    Wait, if `neighbor` is `end`, we return `dist + 1`.
+    We don't add to `visited`.
+    So `end` is never added to `visited`.
+    So `end` is never in `visited` (unless `begin` == `end`, handled at pop).
+    Wait, if `begin` == `end`, handled at pop.
+    If `begin` != `end`, `end` is not in `visited`.
+    So checking `neighbor == end` before `visited` check is fine?
+    Actually, if `neighbor` is `end`, we return.
+    If `neighbor` is not `end`, we check `visited`.
+    So:
+    ```python
+                        if neighbor == end:
+                            return dist + 1
+                        if neighbor not in visited:
+                            visited.add(neighbor)
+                            queue.append((neighbor, dist + 1))
+    ```
+    Wait, if `neighbor` is `end`, we return.
+    But what if `end` was already visited?
+    Impossible as discussed.
+    But what if `begin` == `end`?
+    Handled at pop.
+    So `end` is never added to `visited`.
+    So checking `neighbor == end` first is safe.
+    Actually, checking `visited` first is safer generally, but here order doesn't matter much.
+    However, if `neighbor` is `end`, we don't need to check `visited`.
+    So:
+    ```python
+                        if neighbor == end:
+                            return dist + 1
+                        if neighbor not in visited:
+                            visited.add(neighbor)
+                            queue.append((neighbor, dist + 1))
+    ```
+    Wait, if `neighbor` is `end`, we return.
+    But we must ensure `end` is valid?
+    We checked `end` in `word_set` at start.
+    So `end` is valid.
+    
+    **Wait, `adj.get(pattern)` returns `None` or list.**
+    `if neighbors:` checks truthiness.
+    Empty list is false.
+    So `if neighbors:` is good.
+    
+    **Wait, `adj` building.**
+    `adj` is `defaultdict(list)`.
+    `adj.get(pattern)` returns `None` if missing.
+    If present, returns list.
+    Correct.
+    
+    **Wait, what if `pattern` key exists but list is empty?**
+    `defaultdict` creates list on access, but we don't access via `[]`.
+    We build `adj` by appending.
+    So lists are never empty.
+    So `if neighbors:` works.
+    
+    **Wait, `words` list might contain duplicates.**
+    `word_set` handles it.
+    
+    **Wait, `begin` might be in `words`.**
+    If `begin` in `words`, `begin` is in `word_set`.
+    `adj` built includes patterns for `begin`.
+    `visited` has `begin`.
+    When processing `begin`, neighbors found.
+    If neighbor is `begin` (impossible), skipped.
+    If neighbor is `end`, return.
+    If neighbor is `w`, add to queue.
+    Correct.
+    
+    **Wait, if `begin` is in `words`,

@@ -1,0 +1,205 @@
+ait, if input is '1h', `parsed_any` is True, `has_number` is False. Condition False. Returns total. Correct.
+
+Seems perfect.
+
+One optimization: `unit_order` and `unit_values` dictionaries creation inside loop? No, outside or inside function. Inside function is fine.
+Actually, putting them inside the function is better for encapsulation.
+
+Final code structure.
+
+```python
+def parse_duration(s: str) -> int:
+    if not s:
+        raise ValueError("Empty string")
+
+    unit_map = {'d': 0, 'h': 1, 'm': 2, 's': 3}
+    value_map = {'d': 86400, 'h': 3600, 'm': 60, 's': 1}
+
+    total_seconds = 0
+    last_idx = -1
+    current_num = 0
+    has_number = False
+    parsed_any = False
+
+    for char in s:
+        if '0' <= char <= '9':
+            current_num = current_num * 10 + int(char)
+            has_number = True
+        elif char in unit_map:
+            if not has_number:
+                raise ValueError("Missing number before unit")
+            
+            val = current_num
+            idx = unit_map[char]
+            
+            if idx <= last_idx:
+                raise ValueError("Units out of order or duplicate")
+            
+            total_seconds += val * value_map[char]
+            last_idx = idx
+            
+            current_num = 0
+            has_number = False
+            parsed_any = True
+        else:
+            raise ValueError(f"Invalid character '{char}'")
+
+    if not parsed_any or has_number:
+        raise ValueError("Invalid format")
+
+    return total_seconds
+```
+Wait, I should probably not use f-string if Python version < 3.6?
+Prompt says "Python 3 code". f-strings are available in 3.6+. It's safe to assume modern Python 3.
+But to be ultra-safe, `raise ValueError("Invalid character " + char)` works too.
+I'll use f-string, it's standard now.
+
+Wait, the prompt didn't specify Python version, just "Python 3".
+f-strings are fine.
+
+One detail: The prompt examples for ValueError: '1x', '30m1h', etc.
+My code raises ValueError with custom messages. That is allowed ("Raise ValueError").
+
+Final check: "units d, h, m, s ... in that order".
+Does it allow skipping? Yes ('45s').
+Does it allow duplicates? No ('1h1h').
+My code handles this.
+
+```python
+def parse_duration(s: str) -> int:
+    if not s:
+        raise ValueError("Empty string")
+
+    unit_order = {'d': 0, 'h': 1, 'm': 2, 's': 3}
+    unit_values = {'d': 86400, 'h': 3600, 'm': 60, 's': 1}
+
+    total_seconds = 0
+    last_unit_index = -1
+    current_num = 0
+    has_number = False
+    parsed_any = False
+
+    for char in s:
+        if '0' <= char <= '9':
+            current_num = current_num * 10 + int(char)
+            has_number = True
+        elif char in unit_order:
+            if not has_number:
+                raise ValueError("Unit without preceding number")
+            
+            val = current_num
+            idx = unit_order[char]
+            
+            if idx <= last_unit_index:
+                raise ValueError("Units out of order or duplicate")
+            
+            total_seconds += val * unit_values[char]
+            last_unit_index = idx
+            
+            current_num = 0
+            has_number = False
+            parsed_any = True
+        else:
+            raise ValueError(f"Invalid character '{char}'")
+
+    if not parsed_any or has_number:
+        raise ValueError("Invalid duration format")
+
+    return total_seconds
+```
+This looks good.
+
+Wait, `int(char)` is called inside the loop.
+Is it possible to optimize?
+`ord(char) - 48` avoids function call.
+But readability is fine.
+
+I will provide this solution.
+
+One final check: The prompt says "no tests, no example usage".
+Just the code block.
+
+```python
+def parse_duration(s: str) -> int:
+    if not s:
+        raise ValueError("Empty string")
+    
+    unit_order = {'d': 0, 'h': 1, 'm': 2, 's': 3}
+    unit_values = {'d': 86400, 'h': 3600, 'm': 60, 's': 1}
+    
+    total_seconds = 0
+    last_unit_index = -1
+    current_num = 0
+    has_number = False
+    parsed_any = False
+    
+    for char in s:
+        if '0' <= char <= '9':
+            current_num = current_num * 10 + int(char)
+            has_number = True
+        elif char in unit_order:
+            if not has_number:
+                raise ValueError("Unit without preceding number")
+            
+            val = current_num
+            idx = unit_order[char]
+            
+            if idx <= last_unit_index:
+                raise ValueError("Units out of order or duplicate")
+            
+            total_seconds += val * unit_values[char]
+            last_unit_index = idx
+            
+            current_num = 0
+            has_number = False
+            parsed_any = True
+        else:
+            raise ValueError(f"Invalid character '{char}'")
+            
+    if not parsed_any or has_number:
+        raise ValueError("Invalid duration format")
+        
+    return total_seconds
+```
+Wait, I should check if `int(char)` is safe. Yes.
+Is there any chance `current_num` grows too large? Python handles it.
+
+I'm confident.
+
+One minor thing: The problem says "Reply with a single ```python code block".
+I will output exactly that.
+
+Double check the prompt: "Implement parse_duration(s: str) -> int returning seconds."
+My function signature matches.
+
+One potential edge case: `parse_duration('0s')` returns 0.
+Is 0 a valid return? Yes, integer.
+Is '0s' valid input? Yes.
+
+What about `parse_duration('0d')`? Returns 0. Valid.
+
+What about `parse_duration('1h')`? Returns 3600. Valid.
+
+What about `parse_duration('1d')`? Returns 86400. Valid.
+
+What about `parse_duration('1m')`? Returns 60. Valid.
+
+Looks correct.
+
+One last check on "no spaces".
+If input is '1h', valid.
+If input is '1 h', invalid.
+My code handles this.
+
+Wait, what if input contains a tab `\t`?
+`\t` is not in `'0'-'9'` and not in `unit_order`. Raises ValueError. Correct.
+
+I think that's it.
+
+```python
+def parse_duration(s: str) -> int:
+    if not s:
+        raise ValueError("Empty string")
+
+    unit_order = {'d': 0, 'h': 1, 'm': 2, 's': 3}
+    unit_values = {'d': 864
