@@ -2,8 +2,8 @@
 """agent-task: CLI for the agent task queue (T2).
 
 Environment:
-    PG_DSN          PostgreSQL DSN string (default: host=10.131.1.219
-                    dbname=agent_db user=agent07). Password from ~/.pgpass.
+    PG_DSN          PostgreSQL DSN string (default: service=agent_db from
+                    ~/.pg_service.conf, Patroni-primary aware). Password from ~/.pgpass.
     AGENT_TASK_SCHEMA  Schema name for search_path (default: public).
     AGENT_TASK_ME   Default created_by / watcher identity (default: agent07).
 """
@@ -21,7 +21,7 @@ from psycopg.rows import dict_row
 
 # ── connection helpers ────────────────────────────────────────────────
 
-DEFAULT_DSN = "host=10.131.1.219 dbname=agent_db user=agent07"
+DEFAULT_DSN = "service=agent_db"
 DEFAULT_SCHEMA = "public"
 DEFAULT_ME = "agent07"
 
