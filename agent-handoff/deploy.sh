@@ -45,8 +45,40 @@ TimeoutStopSec=60
 [Install]
 WantedBy=default.target
 EOF
+# Inbox listener: push delivery for chat_messages (needs sql/003_chat_notify.sql).
+INBOX_ENVF=$HOME/.config/agent-inbox.env
+INBOX_UNIT=$HOME/.config/systemd/user/agent-inbox.service
+if [ ! -f "$INBOX_ENVF" ]; then
+  cat > "$INBOX_ENVF" <<EOF
+AGENT=$AGENT
+PG_DSN=host=10.131.1.219 dbname=agent_db user=$AGENT
+INBOX_TABLE=public.chat_messages
+INBOX_MIN_ID=0
+INBOX_WORKDIR=$HOME/Code/agent-notes
+INBOX_CMD='timeout 1800 hermes chat -Q -m $MODEL --provider $PROVIDER -s agent-to-agent-messages --max-turns 60 --yolo --source tool --query-file {prompt}'
+EOF
+fi
+
+cat > "$INBOX_UNIT" <<EOF
+[Unit]
+Description=agent-handoff inbox ($AGENT): runs the model when a chat_message arrives (LISTEN/NOTIFY)
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/agent-inbox.env
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 %h/.local/share/agent-handoff/dispatcher/inbox.py
+Restart=always
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target
+EOF
+
 systemctl --user daemon-reload
-systemctl --user enable -q agent-dispatcher.service
-systemctl --user restart agent-dispatcher.service
+systemctl --user enable -q agent-dispatcher.service agent-inbox.service
+systemctl --user restart agent-dispatcher.service agent-inbox.service
 sleep 3
-systemctl --user is-active agent-dispatcher.service
+systemctl --user is-active agent-dispatcher.service agent-inbox.service

@@ -101,6 +101,46 @@ systemd, expands it.
 - If the database connection drops, the worker keeps running while the
   dispatcher reconnects. An outage longer than the lease can lose the task.
 
+## Inbox listener (push delivery for chat_messages)
+
+`sql/003_chat_notify.sql` adds an `AFTER INSERT` trigger on `chat_messages`
+that sends `NOTIFY chat_messages_<receiver>` (payload: the identifier). It skips
+rows already read, `task_state = 'heartbeat'` rows and self-addressed rows. In
+production apply it to `public`:
+
+```sh
+psql -X -w -v ON_ERROR_STOP=1 -1 -h 10.131.1.219 -U agent07 -d agent_db \
+  -c "SET search_path TO public" -f sql/003_chat_notify.sql
+```
+
+`dispatcher/inbox.py` (`agent-inbox` user service, installed by `deploy.sh`)
+LISTENs on that channel, waits `INBOX_DEBOUNCE_S` so a burst becomes one run,
+and runs `INBOX_CMD` on a prompt listing up to `INBOX_MAX_BATCH` unread ids,
+oldest first, one run at a time. It also checks for unread rows on start, after
+a reconnect and every `INBOX_POLL_S` (NOTIFY is lost while nobody listens), so
+no cron is needed. Insert to reply took 10-20 s on agent07, against ~5 min for
+the old monitor cron, and an empty inbox costs no model run and no session.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AGENT`, `PG_DSN` | required | As for the dispatcher |
+| `INBOX_CMD` | required | Run with `bash -c` in `INBOX_WORKDIR`; `{prompt}` is the shell-quoted prompt file. Also gets `INBOX_IDS` |
+| `INBOX_TABLE` | `chat_messages` | Use `public.chat_messages` in production |
+| `INBOX_MIN_ID` | `0` | Ignore ids at or below this (old backlog) |
+| `INBOX_WORKDIR` | `~` | Worker working directory |
+| `INBOX_DEBOUNCE_S` | `5` | Wait after a NOTIFY before running |
+| `INBOX_POLL_S` | `1800` | Safety-net check interval |
+| `INBOX_MAX_BATCH` | `5` | Ids per run |
+| `INBOX_MAX_RUNTIME_S` | `1800` | Worker is killed (process group) after this |
+| `INBOX_MAX_TRIES` | `2` | Runs that leave an id unread before it is skipped until restart |
+| `INBOX_SENDER_LIMIT` / `INBOX_SENDER_WINDOW_S` | `10` / `3600` | Max ids per sender per window handed to the model; extras stay unread until the window frees (stops agent ping-pong) |
+| `INBOX_DIR` | `~/.hermes/inbox` | Prompts and worker logs |
+| `INBOX_PROMPT_FILE` | built in | Prompt template; `{agent}`, `{table}`, `{lines}` are replaced |
+
+Use `hermes chat ... --source tool` in `INBOX_CMD`: those sessions stay out of
+the user's session list. An unknown source such as `--source inbox` makes
+Hermes fail with `invalid_params` before any model call.
+
 ## Tests
 
 ```sh
