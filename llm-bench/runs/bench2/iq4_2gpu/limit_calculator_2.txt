@@ -1,0 +1,248 @@
+, `parse_primary` might be called from `parse_unary`.
+If `parse_unary` calls `parse_primary` and it fails, `parse_unary` fails.
+If `parse_unary` is called from `parse_term` (after consuming `-`), `parse_term` fails.
+If `parse_term` fails, `parse_expr` fails.
+So error propagates.
+
+Wait, check `parse_unary` logic for `-`.
+```python
+        elif op == '-':
+            self.consume()
+            return -self.parse_unary()
+```
+If `self.parse_unary()` raises ValueError, the `-` is consumed, but exception propagates.
+So the `-` is lost?
+Actually, if input is `- 5` and `5` is missing (end of string).
+`parse_unary` consumes `-`.
+Calls `parse_unary`.
+Inner `parse_unary` sees end.
+Raises ValueError.
+Outer `parse_unary` propagates ValueError.
+So `-` is consumed.
+Is this a problem?
+If input is `- 5` (missing 5), we consume `-`.
+Then error.
+The error message might be "Unexpected end of input".
+Which is correct.
+But we consumed the `-`.
+Does it matter?
+The input is malformed, so we just need to raise ValueError.
+It doesn't matter if we consumed some chars.
+But if we had `- - 5` and second `-` is at end?
+`-` consumed.
+Inner `parse_unary` sees `-`. Consumes.
+Calls `parse_unary`.
+Sees end. Raises ValueError.
+Outer propagates.
+So both `-` consumed.
+Error raised.
+Correct.
+
+What about `+`?
+`+` consumed.
+If fails, error.
+
+What about `1 +`?
+`parse_expr` parses `1`.
+Loop sees `+`. Consumes `+`.
+Calls `parse_term`.
+`parse_term` -> `parse_unary` -> `parse_primary`.
+`parse_primary` sees end.
+Raises ValueError.
+`parse_expr` loop catches?
+No, `parse_term` raises ValueError.
+So `parse_expr` raises ValueError.
+Wait, `parse_expr` loop:
+```python
+                right = self.parse_term()
+```
+If `parse_term` raises, exception propagates.
+So `+` is consumed.
+But we are at end of string.
+So error is "Unexpected end of input".
+Correct.
+
+Wait, if input is `1 +`.
+We consumed `1`.
+Then `+`.
+Then error.
+So we consumed `1 +`.
+Is that okay?
+Yes.
+
+What about `1 + 2 +`?
+Parses `1`.
+Consumes `+`.
+Parses `2`.
+Loop sees `+`. Consumes `+`.
+Calls `parse_term`.
+Fails.
+Error.
+Correct.
+
+Double check: "Raise ValueError for malformed input".
+Yes.
+
+One detail: `parse_primary` checks `ch.isdigit() or ch == '.'`.
+If `ch` is something else, it raises ValueError.
+But what if `ch` is a valid operator?
+e.g. `1 + 2`.
+`parse_primary` is called for `2`.
+`ch` is `2`. Digit. Calls `parse_number`.
+Returns 2.
+Correct.
+What if `ch` is `+`?
+e.g. `1 + + 2`.
+`parse_expr` parses `1`.
+Loop sees `+`. Consumes.
+Calls `parse_term`.
+`parse_term` calls `parse_unary`.
+`parse_unary` sees `+`. Consumes.
+Calls `parse_unary`.
+Inner `parse_unary` sees `2`.
+Calls `parse_primary`.
+`ch` is `2`.
+Parses 2.
+Returns 2.
+Outer returns 2.
+Result 1 + 2 = 3.
+Correct.
+
+What if `ch` is `*`?
+e.g. `1 * * 2`.
+`parse_expr` calls `parse_term`.
+`parse_term` parses `1`.
+Loop sees `*`. Consumes.
+Calls `parse_unary`.
+`parse_unary` sees `*`.
+Not `+` or `-`.
+Calls `parse_primary`.
+`parse_primary` sees `*`.
+Raises ValueError.
+Correct.
+
+Wait, `parse_unary` logic:
+```python
+        if op == '+':
+            ...
+        elif op == '-':
+            ...
+        else:
+            return self.parse_primary()
+```
+If `op` is `*`, it goes to `else`.
+Calls `parse_primary`.
+`parse_primary` sees `*`.
+Raises ValueError.
+Correct.
+
+What about `1 / * 2`?
+Same.
+
+What about `1 * / 2`?
+`parse_term` parses `1`.
+Loop sees `*`. Consumes.
+Calls `parse_unary`.
+`parse_unary` sees `/`.
+Calls `parse_primary`.
+`parse_primary` sees `/`.
+Raises ValueError.
+Correct.
+
+Wait, `parse_primary` checks `ch.isdigit() or ch == '.'`.
+If `ch` is `/`, it falls through.
+Checks `if ch in ('+', '-', '*', '/', ')')`.
+It is in list.
+Does nothing (pass).
+Then raises ValueError.
+Correct.
+
+Wait, if `ch` is `)`.
+e.g. `1 + )`.
+`parse_expr` parses `1`.
+Loop sees `+`. Consumes.
+Calls `parse_term`.
+`parse_term` -> `parse_unary` -> `parse_primary`.
+`parse_primary` sees `)`.
+Raises ValueError.
+Correct.
+
+Wait, inside `parse_primary`, if `ch` is `)`, it raises ValueError.
+But `)` is a valid character in the grammar (closing paren).
+It should be consumed by the caller.
+In `parse_primary`, we are inside a primary expression.
+If we see `)`, it means we have `(...)` empty or `... )` where `)` was expected earlier?
+Actually, `)` is consumed by `parse_primary` when it returns from a parenthesized expression.
+```python
+        if ch == '(':
+            self.consume()
+            val = self.parse_expr()
+            self.skip_spaces()
+            if self.pos >= self.n or self.peek() != ')':
+                raise ValueError("Missing closing parenthesis")
+            self.consume()
+            return val
+```
+So `)` is consumed there.
+If we are in `parse_primary` and see `)`, it means we are not inside a parenthesis that expects content?
+Or we are at top level?
+If input is `)`.
+`parse_expr` calls `parse_term` -> `parse_unary` -> `parse_primary`.
+`parse_primary` sees `)`.
+Raises ValueError.
+Correct.
+If input is `1 + )`.
+`parse_primary` sees `)`.
+Raises ValueError.
+Correct.
+
+Wait, what about `(1 + 2) )`?
+Parses `(1+2)`. Returns 3.
+`parse_expr` loop checks peek.
+It is `)`.
+Not `+` or `-`.
+Breaks.
+Returns 3.
+`parse` method checks `pos < n`.
+It is `)`.
+Raises ValueError.
+Correct.
+
+Wait, `parse` method:
+```python
+        result = self.parse_expr()
+        
+        self.skip_spaces()
+        if self.pos < self.n:
+            raise ValueError(f"Unexpected character at end of expression")
+```
+If input is `(1+2) )`.
+`parse_expr` returns 3.
+`skip_spaces` (no spaces).
+`pos` is at `)`.
+Raises ValueError.
+Correct.
+
+What about `(1+2) + 3`?
+Parses `(1+2)`.
+`parse_expr` loop sees `+`.
+Consumes `+`.
+Calls `parse_term` -> 3.
+Result 3+3=6.
+Correct.
+
+Looks good.
+
+One final check: `parse_number` with `float`.
+Does `float` accept `inf`, `nan`?
+`float("inf")` -> inf.
+`float("nan")` -> nan.
+Input `inf`.
+`parse_primary` sees `i`.
+Not digit, not dot, not `(`.
+Raises ValueError.
+So `inf` is rejected.
+Is `inf` a valid input?
+"integers and decimals".
+`inf` is not an integer or decimal.
+So rejecting

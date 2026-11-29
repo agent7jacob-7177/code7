@@ -1,0 +1,250 @@
+t):
+                if step in current:
+                    current = current[step]
+                else:
+                    return default
+```
+If `step` is int and key not in dict, returns `default`.
+Correct.
+
+Wait, `step` from regex is `int` or `str`.
+Regex group 1 is `int` (converted).
+Regex group 2 is `str`.
+Regex group 3 is `str`.
+So `step` is either `int` or `str`.
+Logic holds.
+
+One minor thing: `re` import.
+The prompt asks for "Python 3 code".
+I should provide imports.
+
+Final check on regex pattern string.
+`r'\[(-?\d+)\]|\.([^\[\]\.]+)|([^\[\]\.]+)'`
+Escaping: `\[` matches literal `[`. `\]` matches literal `]`.
+`\.` matches literal `.`.
+`\d` matches digit.
+`?` makes minus optional.
+`+` one or more.
+`[^\[\]\.]+` one or more chars not in set.
+Looks good.
+
+Is there any case where `re.finditer` might miss something?
+If path has invalid chars?
+e.g. `a@b`.
+`a` matched. `@` skipped?
+`@` is not `[`, `]`, `.`.
+So `@` matches `[^\[\]\.]+`?
+Yes.
+So `a@b` -> `a`, `@`, `b`?
+Wait, `a` matches group 3.
+Remaining `@b`.
+`@` matches group 3.
+`b` matches group 3.
+Steps: `['a', '@', 'b']`.
+Access `obj['a']['@']['b']`.
+Seems reasonable behavior for unknown chars.
+
+What about `a.b.c`?
+`a`, `b`, `c`.
+Steps `['a', 'b', 'c']`.
+Correct.
+
+What about `a[0][1]`?
+`a`, `0`, `1`.
+Steps `['a', 0, 1]`.
+Correct.
+
+What about `[0][1]`?
+`0`, `1`.
+Steps `[0, 1]`.
+Correct.
+
+What about `[0]`?
+`0`.
+Steps `[0]`.
+Correct.
+
+What about `0`?
+`0` (string '0').
+Steps `['0']`.
+Correct. (Key '0').
+
+Wait, if path is `0` and obj is list `[10]`.
+Steps `['0']`.
+`current` is list.
+Step `'0'` (str).
+List accessed with str -> returns `default`.
+Correct. (List doesn't have string keys).
+
+If path is `[0]` and obj is list `[10]`.
+Steps `[0]` (int).
+List accessed with int 0 -> returns `10`.
+Correct.
+
+Seems solid.
+
+One small optimization/correction:
+The regex `[^\[\]\.]+` might match empty string? No, `+` requires 1 char.
+But what if path is `.`?
+Regex tries to match.
+`[^\[\]\.]+` fails (starts with `.`).
+`\.` followed by `[^\[\]\.]+` fails (no chars after dot).
+No match.
+Steps empty.
+Returns `obj`.
+Is `.` valid path?
+Maybe returns `obj`.
+Seems okay.
+
+What about `..`?
+No match.
+Returns `obj`.
+
+What about `a.`?
+`a` matched. `.` left.
+No match for `.`.
+Steps `['a']`.
+Returns `obj['a']`.
+Seems okay.
+
+What about `.a`?
+`.a` matched (group 2).
+Steps `['a']`.
+Returns `obj['a']`.
+Seems okay.
+
+One potential issue:
+Regex `r'\[(-?\d+)\]|\.([^\[\]\.]+)|([^\[\]\.]+)'`
+If I have `a[0]`, it matches `a` then `[0]`.
+If I have `a[0]b`, it matches `a`, `[0]`, `b`.
+But `b` is matched by group 3 `([^\[\]\.]+)`.
+Wait, `b` is just `b`.
+Is `b` a valid key? Yes.
+But in `a[0]b`, is `b` a key of the object at `a[0]`?
+Yes.
+But usually syntax is `a[0].b`.
+Without dot, it's ambiguous but my parser assumes it's a key.
+Is this bad?
+If `a[0]` returns a dict `{'b': 1}`, `a[0]b` works.
+If `a[0]` returns a list `[1, 2]`, `a[0]b` fails (list index str).
+Same as `a[0].b` would fail.
+So behavior is consistent.
+
+Wait, `a[0]b` -> `a`, `0`, `b`.
+`a[0].b` -> `a`, `0`, `b`.
+Identical steps.
+So `a[0]b` is just a shorthand for `a[0].b` in this parser.
+Is that acceptable?
+Probably.
+If strictness is required, `a[0]b` might be invalid.
+But prompt doesn't specify strictness.
+
+Let's double check the `re` pattern.
+`r'\[(-?\d+)\]|\.([^\[\]\.]+)|([^\[\]\.]+)'`
+If string is `a[0]b`.
+Match 1: `a` (group 3).
+Remaining `b`.
+Wait, `a[0]b`.
+Index 0: `a`. Matches group 3.
+Index 1: `[`.
+Regex engine continues search from index 1?
+No, `re.finditer` finds non-overlapping matches.
+After matching `a` (length 1), search continues at index 1.
+String at index 1 is `[0]b`.
+Match 2: `[0]` (group 1).
+Remaining `b`.
+Search continues at index 4 (after `]`).
+String at index 4 is `b`.
+Match 3: `b` (group 3).
+Result `['a', 0, 'b']`.
+Correct.
+
+What if string is `a[0]`?
+Match 1: `a`.
+Match 2: `[0]`.
+End.
+Result `['a', 0]`.
+Correct.
+
+What if string is `[0]a`?
+Match 1: `[0]`.
+Match 2: `a`.
+Result `[0, 'a']`.
+Correct.
+
+What if string is `a[0][1]`?
+Match 1: `a`.
+Match 2: `[0]`.
+Match 3: `[1]`.
+Result `['a', 0, 1]`.
+Correct.
+
+What if string is `a.b`?
+Match 1: `a`.
+Match 2: `.b`.
+Result `['a', 'b']`.
+Correct.
+
+What if string is `a[0].b`?
+Match 1: `a`.
+Match 2: `[0]`.
+Match 3: `.b`.
+Result `['a', 0, 'b']`.
+Correct.
+
+What if string is `a[0]b`?
+Match 1: `a`.
+Match 2: `[0]`.
+Match 3: `b`.
+Result `['a', 0, 'b']`.
+Correct.
+
+Wait, `a[0]b` vs `a[0].b`.
+Both yield `['a', 0, 'b']`.
+Is there any case where they differ?
+Only if `.` has special meaning other than separator?
+No, `.` is separator.
+In `a[0].b`, `.` separates `0` and `b`.
+In `a[0]b`, there is no separator.
+But since `b` is a key, it must be accessed from the result of `a[0]`.
+So `a[0]` -> object X.
+Then access `b` on X.
+So `a[0]b` is effectively `a[0].b`.
+Unless `b` is an index? No, `b` is string.
+Unless `b` is part of a previous token?
+No, tokens are distinct.
+So it seems fine.
+
+One edge case: `a[0]b` where `b` is not a key but part of a key?
+No, keys are delimited by `[`, `]`, `.`.
+If key is `b`, it's `b`.
+If key is `bc`, it's `bc`.
+If key is `b[1]`, it's `b[1]`?
+But `[` starts an index.
+So keys cannot contain `[`.
+So parsing is deterministic.
+
+Final Code Structure:
+```python
+import re
+
+def json_get(obj, path: str, default=None):
+    if not path:
+        return obj
+    
+    # Regex pattern explanation:
+    # \[(-?\d+)\] : Matches an integer index inside brackets, capturing the number.
+    # \.([^\[\]\.]+) : Matches a dot followed by a key (not containing brackets or dots), capturing the key.
+    # ([^\[\]\.]+) : Matches a key at the start or after a bracket, capturing the key.
+    pattern = re.compile(r'\[(-?\d+)\]|\.([^\[\]\.]+)|([^\[\]\.]+)')
+    
+    steps = []
+    for match in pattern.finditer(path):
+        if match.group(1) is not None:
+            steps.append(int(match.group(1)))
+        elif match.group(2) is not None:
+            steps.append(match.group(2))
+        elif match.group(3) is not None:
+            steps.append(match.group(3))
+            
+    current

@@ -1,0 +1,40 @@
+SPEED
+  generate_short: 75.8 tok/s gen
+  context_2048tok: prefill 2074 tok/s, gen 74.6 tok/s, wall 3.7s
+  context_25058tok: prefill 2110 tok/s, gen 61.4 tok/s, wall 14.6s
+  context_80091tok: prefill 1612 tok/s, gen 40.1 tok/s, wall 54.8s
+TOOLS: 42/42 trials passed (100%), token-limit hits 0, avg 4s/trial
+  simple: 3/3
+  notool: 3/3
+  types: 3/3
+  parallel: 3/3
+  chain: 3/3
+  use_result: 3/3
+  error_recovery: 3/3
+  many_tools: 3/3
+  missing_info: 3/3
+  no_such_tool: 3/3
+  shell: 3/3
+  code_args: 3/3
+  long_context: 3/3
+  agent_sim: 3/3
+CODING: 19/28 trials passed (68%), token-limit hits 9, avg 127s/trial
+  merge_intervals: 2/2
+  roman: 2/2
+  lru_cache: 2/2
+  parse_duration: 0/2  e.g. NameError: name 'parse_duration' is not defined
+  topo_sort: 2/2
+  edit_distance: 0/2  e.g. NameError: name 'edit_distance' is not defined
+  dijkstra: 2/2
+  spiral: 2/2
+  json_get: 0/2  e.g. NameError: name 'json_get' is not defined
+  token_bucket: 2/2
+  fix_binary_search: 2/2
+  word_ladder: 2/2
+  calculator: 0/2  e.g. NameError: name 'evaluate' is not defined
+  regex_match: 1/2  e.g. NameError: name 'is_match' is not defined
+AGENTIC: 2/6 trials passed (33%), token-limit hits 0, avg 54s/trial
+  bugfix_inventory: 2/2
+  feature_slugify: 0/2  e.g. hidden tests fail: AssertionError | hermes rc=0 | s covering `separator`, accented characters, `max_length` (word-boundary truncation, first-word over
+  feature_cli: 0/2  e.g. no-args exits 0 | hermes rc=0 | -top", "2", f.name]), 0)
+Added `--top N`, `--ignore-case`, and stdin (`-`) to the CLI via argparse, updated `counter.p

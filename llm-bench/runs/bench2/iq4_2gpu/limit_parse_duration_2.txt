@@ -1,0 +1,224 @@
+tches.
+    *   `s` not empty.
+    *   Valid.
+
+    *   So logic:
+    *   1. `if not s: raise ValueError`
+    *   2. `m = re.match(...)`
+    *   3. `if not m: raise ValueError`
+    *   4. Extract groups.
+    *   5. Compute.
+
+    *   Wait, `re.match` vs `re.fullmatch`.
+    *   `re.match` checks from start.
+    *   If I use `^...$`, it checks whole string.
+    *   So `re.match` is fine.
+
+    *   Let's check the regex string for typos.
+    *   `r'^((\d+)d)?((\d+)h)?((\d+)m)?((\d+)s)?$'`
+    *   Looks correct.
+
+    *   Wait, `d`, `h`, `m`, `s` are literals.
+    *   In regex, they are fine.
+
+    *   Let's consider performance.
+    *   Regex is fast enough for this.
+
+    *   Let's consider alternative implementation without regex.
+    *   Parse loop.
+    *   State machine.
+    *   Maybe safer?
+    *   Regex is standard for this.
+
+    *   Let's write the code structure.
+
+```python
+import re
+
+def parse_duration(s: str) -> int:
+    if not s:
+        raise ValueError("Empty string")
+    
+    # Regex to match format: optional d, optional h, optional m, optional s
+    # Each part is digits followed by unit char.
+    # Order must be d, h, m, s.
+    # Groups 2, 4, 6, 8 capture the numbers.
+    pattern = r'^((\d+)d)?((\d+)h)?((\d+)m)?((\d+)s)?$'
+    
+    match = re.match(pattern, s)
+    
+    if not match:
+        raise ValueError(f"Invalid duration format: {s}")
+        
+    # Check if any unit was actually present (to distinguish from empty string, though checked above)
+    # Actually, if s is not empty and matches, at least one unit must be present.
+    # Because every unit group consumes a unit character.
+    # Wait, is it possible to match non-empty string without units?
+    # Regex groups are optional.
+    # If s="1", regex fails.
+    # If s="1d", regex matches.
+    # If s="d", regex fails (digits required).
+    # So yes, if match found and s not empty, valid.
+    
+    # Extract numbers
+    # Group 2: d
+    # Group 4: h
+    # Group 6: m
+    # Group 8: s
+    
+    d_str = match.group(2)
+    h_str = match.group(4)
+    m_str = match.group(6)
+    s_str = match.group(8)
+    
+    days = int(d_str) if d_str else 0
+    hours = int(h_str) if h_str else 0
+    minutes = int(m_str) if m_str else 0
+    seconds = int(s_str) if s_str else 0
+    
+    total_seconds = days * 86400 + hours * 3600 + minutes * 60 + seconds
+    
+    return total_seconds
+```
+
+    *   Wait, is `re.match` sufficient?
+    *   `re.match` matches from start.
+    *   Pattern starts with `^`.
+    *   Pattern ends with `$`.
+    *   So it matches the whole string.
+    *   Yes.
+
+    *   Wait, `re.match` is deprecated? No. `re.fullmatch` is preferred but `match` with `^...$` is standard.
+    *   Actually, `re.match` is fine.
+
+    *   One check: `1h30m`.
+    *   `match.group(2)` (d) -> None.
+    *   `match.group(4)` (h) -> "1".
+    *   `match.group(6)` (m) -> "30".
+    *   `match.group(8)` (s) -> None.
+    *   Correct.
+
+    *   Wait, group indices.
+    *   `^`
+    *   `(` 1 `(` 2 `\d+` `)` `d` `)` `?`
+    *   `(` 3 `(` 4 `\d+` `)` `h` `)` `?`
+    *   `(` 5 `(` 6 `\d+` `)` `m` `)` `?`
+    *   `(` 7 `(` 8 `\d+` `)` `s` `)` `?`
+    *   `$`
+    *   Indices: 1, 2, 3, 4, 5, 6, 7, 8.
+    *   Yes.
+
+    *   Wait, check `1d`.
+    *   Group 1: "1d". Group 2: "1".
+    *   Group 3: None. Group 4: None.
+    *   Correct.
+
+    *   Wait, check `1h`.
+    *   Group 1: None. Group 2: None.
+    *   Group 3: "1h". Group 4: "1".
+    *   Correct.
+
+    *   Wait, check `1d2h`.
+    *   Group 1: "1d". Group 2: "1".
+    *   Group 3: "2h". Group 4: "2".
+    *   Correct.
+
+    *   Wait, check `1d2h3m4s`.
+    *   Group 1: "1d", 2: "1".
+    *   Group 3: "2h", 4: "2".
+    *   Group 5: "3m", 6: "3".
+    *   Group 7: "4s", 8: "4".
+    *   Correct.
+
+    *   Wait, what about `1d2h3m4s` where some are missing?
+    *   `1d3m`.
+    *   Group 1: "1d", 2: "1".
+    *   Group 3: None, 4: None.
+    *   Group 5: "3m", 6: "3".
+    *   Group 7: None, 8: None.
+    *   Correct.
+
+    *   Wait, is `re.match` available in all Python 3 versions?
+    *   Yes.
+
+    *   One detail: `ValueError` message.
+    *   The prompt says "Raise ValueError for anything else".
+    *   It doesn't specify the message.
+    *   I can provide a generic message.
+
+    *   Wait, is `s` guaranteed to be a string?
+    *   Type hint `s: str`.
+    *   Yes.
+
+    *   Wait, what if `s` contains spaces inside?
+    *   `1h 30m`.
+    *   Regex fails. ValueError.
+    *   Correct.
+
+    *   What if `s` has leading/trailing spaces?
+    *   ` 1h`.
+    *   Regex fails. ValueError.
+    *   Correct.
+
+    *   What if `s` is `1.5h`?
+    *   Regex fails. ValueError.
+    *   Correct.
+
+    *   What if `s` is `-1h`?
+    *   Regex fails. ValueError.
+    *   Correct.
+
+    *   What if `s` is `1h1h`?
+    *   Regex fails. ValueError.
+    *   Correct.
+
+    *   What if `s` is `30m1h`?
+    *   Regex fails. ValueError.
+    *   Correct.
+
+    *   What if `s` is `h`?
+    *   Regex fails. ValueError.
+    *   Correct.
+
+    *   What if `s` is `1x`?
+    *   Regex fails. ValueError.
+    *   Correct.
+
+    *   What if `s` is `1d2h3m4s5d`?
+    *   Regex fails (extra `d` at end).
+    *   Correct.
+
+    *   What if `s` is `1d2h3m4s5`?
+    *   Regex fails (trailing digit).
+    *   Correct.
+
+    *   What if `s` is `1d2h3m4s5x`?
+    *   Regex fails.
+    *   Correct.
+
+    *   Seems robust.
+
+    *   Wait, is `0d` really valid?
+    *   Prompt: "one or more <non-negative integer><unit> parts".
+    *   `0d` is a part.
+    *   Yes.
+    *   Prompt: "e.g. '1h30m', '45s', '1d2h3m4s', '0s'".
+    *   `0s` is listed. `0d` is analogous.
+    *   Seems safe.
+
+    *   Wait, check constraints on integer size?
+    *   "non-negative integer".
+    *   Python handles large integers automatically.
+    *   No overflow issues.
+
+    *   Wait, is `d` strictly days?
+    *   Yes.
+    *   Is `h` strictly hours?
+    *   Yes.
+    *   Is `m` strictly minutes?
+    *   Yes.
+    *   Is `s` strictly seconds?
+    *   Yes.
+
+    *   Wait, could `m` be confused with meters?
+    *   Context is duration. `m` is minutes.

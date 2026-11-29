@@ -1,0 +1,241 @@
+= 3.
+Error.
+
+**What if input is "2 + 3 4"?**
+Tokens `2`, `+`, `3`, `4`.
+Parser consumes 2.
+Sees `+`. Consumes.
+Calls `parse_term`.
+  `parse_factor` consumes 3.
+  Returns 3.
+  `parse_term` loop: next is `4` (NUM). Not op.
+  Returns 3.
+Computes 2+3=5.
+Stops.
+`pos` = 3 (pointing to `4`).
+`len` = 4.
+Error.
+Correct.
+
+**What if input is "2 + 3 + "?**
+Tokens `2`, `+`, `3`, `+`.
+Parser consumes 2.
+Sees `+`. Consumes.
+Calls `parse_term` -> `parse_factor` consumes 3.
+Computes 5.
+Loop `+`/`-`: sees `+`. Consumes.
+Calls `parse_term` -> `parse_factor`.
+`parse_factor` sees None.
+Raises ValueError.
+Correct.
+
+**What if input is "2 + + 3"?**
+Tokens `2`, `+`, `+`, `3`.
+Parser consumes 2.
+Sees `+` (binary). Consumes.
+Calls `parse_term`.
+  `parse_factor` sees `+` (unary). Consumes.
+  Calls `parse_factor`.
+    Sees `3`. Returns 3.
+  Returns 3.
+Computes 2+3=5.
+Correct.
+Wait, `+` is unary here?
+Yes, `parse_factor` handles unary `+` and `-`.
+If token is `+` or `-` and it's not preceded by another operator/paren/number (which determines if it's binary or unary), how do we distinguish?
+In `2 + + 3`:
+First `+` is consumed by `parse_expression` loop (binary).
+Next token is `+`.
+`parse_factor` is called.
+It sees `+`.
+It treats it as unary.
+Is this correct?
+Yes. `2 + (+3)` is valid.
+What about `2 + - 3`?
+Binary `+`, then unary `-`. `2 + (-3)`. Correct.
+What about `2 - - 3`?
+Binary `-`, then unary `-`. `2 - (-3)`. Correct.
+What about `2 * - 3`?
+Binary `*`, then unary `-`. `2 * (-3)`. Correct.
+What about `2 / - 3`?
+Binary `/`, then unary `-`. `2 / (-3)`. Correct.
+
+**What about `2 - + 3`?**
+Binary `-`, unary `+`. `2 - (+3)`. Correct.
+
+**What about `2 * + 3`?**
+Binary `*`, unary `+`. `2 * (+3)`. Correct.
+
+**What about `2 + 3 +`?**
+Tokens `2`, `+`, `3`, `+`.
+`parse_expression` parses 2.
+Sees `+`. Consumes.
+Calls `parse_term`.
+  `parse_factor` consumes 3.
+  Returns 3.
+  `parse_term` loop: next is `+`. Not op.
+  Returns 3.
+Computes 5.
+Loop `+`/`-`: sees `+`. Consumes.
+Calls `parse_term`.
+  `parse_term` calls `parse_factor`.
+  `parse_factor` sees None.
+  Raises ValueError.
+Correct.
+
+**What about `2 + * 3`?**
+Tokens `2`, `+`, `*`, `3`.
+`parse_expression` parses 2.
+Sees `+`. Consumes.
+Calls `parse_term`.
+  `parse_term` calls `parse_factor`.
+  `parse_factor` sees `*`.
+  Token `*` is not NUM, `(`, `+`, `-`.
+  Raises ValueError.
+Correct. `*` cannot be unary.
+
+**Wait, `parse_factor` logic:**
+```python
+            if token[1] in ('+', '-'):
+                op = self.consume()[1]
+                node = self.parse_factor() # Unary operator binds to factor
+                if op == '-':
+                    return -node
+                else:
+                    return node
+```
+If token is `*`, it falls through to `raise ValueError`.
+Correct.
+
+**One edge case: `2 + ( )`**
+Tokens `2`, `+`, `(`, `)`.
+`parse_expression` parses 2.
+Sees `+`. Consumes.
+Calls `parse_term`.
+  `parse_factor` sees `(`. Consumes.
+  Calls `parse_expression`.
+    `parse_term` -> `parse_factor`.
+    `parse_factor` sees `)`.
+    Token `)` is not NUM, `(`, `+`, `-`.
+    Raises ValueError.
+Correct. Empty parens not allowed.
+
+**One edge case: `2 + ( 1 + 2`**
+Tokens `2`, `+`, `(`, `1`, `+`, `2`.
+`parse_expression` parses 2.
+Sees `+`. Consumes.
+Calls `parse_term`.
+  `parse_factor` sees `(`. Consumes.
+  Calls `parse_expression`.
+    Parses `1+2`.
+    Expects `)`.
+    `peek` is None.
+    Raises ValueError.
+Correct.
+
+**One edge case: `2 + 1 + 2 )`**
+Tokens `2`, `+`, `1`, `+`, `2`, `)`.
+`parse_expression` parses `2+1+2` -> 5.
+Loop ends.
+Returns 5.
+`pos` is 5 (pointing to `)`).
+`len` is 6.
+Check `pos != len`.
+Raises ValueError.
+Correct.
+
+**One edge case: `2 + 1 + 2 ) 3`**
+Tokens `2`, `+`, `1`, `+`, `2`, `)`, `3`.
+Parser returns 5.
+`pos` is 5. `len` is 7.
+Error.
+Correct.
+
+**One edge case: `2 + 1 + 2 ) 3`**
+Wait, `)` is a token.
+If parser stops at 5, `pos` is 5.
+Token at 5 is `)`.
+Token at 6 is `3`.
+Error.
+Correct.
+
+**Wait, what if `pos` check is inside `parse_expression`?**
+No, `parse_expression` just parses the expression.
+It doesn't know if it's the whole input.
+The top level `evaluate` must check.
+
+**Wait, what if input is `2 + 1 + 2 ) 3`?**
+Tokens: `2`, `+`, `1`, `+`, `2`, `)`, `3`.
+`parse_expression` parses `2+1+2` -> 5.
+Stops because next token `)` is not `+` or `-`.
+Returns 5.
+`pos` is 5.
+`len` is 7.
+Error.
+Correct.
+
+**Wait, what if input is `2 + 1 + 2 ) 3` but `)` is consumed?**
+No, `)` is not consumed by `parse_expression`.
+It's only consumed by `parse_factor` when it expects closing paren.
+Since `parse_expression` is not inside parens (at top level), it won't consume `)`.
+So `)` remains.
+Error raised.
+Correct.
+
+**Wait, what if input is `( 2 + 1 ) + 2`?**
+Tokens `(`, `2`, `+`, `1`, `)`, `+`, `2`.
+`parse_expression` -> `parse_term` -> `parse_factor`.
+`parse_factor` sees `(`. Consumes.
+Calls `parse_expression`.
+  Parses `2+1` -> 3.
+  Checks `)`. Consumes.
+  Returns 3.
+`parse_term` loop: next is `+`. Not op.
+Returns 3.
+`parse_expression` loop: next is `+`. Consumes.
+Calls `parse_term`.
+  `parse_factor` sees 2. Returns 2.
+  Returns 2.
+Computes 3+2=5.
+Returns 5.
+`pos` is 7. `len` is 7.
+Correct.
+
+**Wait, `parse_term` loop condition:**
+`while self.peek() and self.peek()[1] in ('*', '/'): `
+If next token is `+`, loop doesn't run.
+Correct.
+
+**Wait, `parse_expression` loop condition:**
+`while self.peek() and self.peek()[1] in ('+', '-'): `
+If next token is `)`, loop doesn't run.
+Correct.
+
+**Double check precedence with parentheses:**
+`2 * (3 + 4)`
+Tokens `2`, `*`, `(`, `3`, `+`, `4`, `)`.
+`parse_term` parses 2.
+Sees `*`. Consumes.
+Calls `parse_factor`.
+  `parse_factor` sees `(`. Consumes.
+  Parses `3+4` -> 7.
+  Checks `)`. Consumes.
+  Returns 7.
+Computes 2*7=14.
+Correct.
+
+`2 * 3 + 4`
+Tokens `2`, `*`, `3`, `+`, `4`.
+`parse_term` parses 2.
+Sees `*`. Consumes.
+Calls `parse_factor` -> 3.
+Computes 6.
+Loop `*`/`/`: next is `+`. Not op.
+Returns 6.
+`parse_expression` loop: next is `+`. Consumes.
+Calls `parse_term` -> 4.
+Computes 6+4=10.
+Correct.
+
+**Double check associativity:**
+`2 * 3 * 4

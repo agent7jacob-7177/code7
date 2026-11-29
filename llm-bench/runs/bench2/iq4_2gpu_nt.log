@@ -1,0 +1,44 @@
+[10:01:39] coding/merge_intervals#1: PASS 
+[10:01:41] coding/merge_intervals#2: PASS 
+[10:01:58] coding/roman#1: FAIL accepted IIV
+[10:02:14] coding/roman#2: FAIL ValueError: Invalid Roman numeral: 'IV'
+[10:02:21] coding/lru_cache#1: PASS 
+[10:02:28] coding/lru_cache#2: PASS 
+[10:02:34] coding/parse_duration#1: PASS 
+[10:02:44] coding/parse_duration#2: PASS 
+[10:02:53] coding/topo_sort#1: PASS 
+[10:03:00] coding/topo_sort#2: PASS 
+[10:03:04] coding/edit_distance#1: PASS 
+[10:03:08] coding/edit_distance#2: PASS 
+[10:03:16] coding/dijkstra#1: PASS 
+[10:03:25] coding/dijkstra#2: PASS 
+[10:03:29] coding/spiral#1: PASS 
+[10:03:32] coding/spiral#2: PASS 
+[10:03:39] coding/json_get#1: PASS 
+[10:03:46] coding/json_get#2: PASS 
+[10:03:48] coding/token_bucket#1: PASS 
+[10:03:51] coding/token_bucket#2: PASS 
+[10:03:53] coding/fix_binary_search#1: PASS 
+[10:03:54] coding/fix_binary_search#2: PASS 
+[10:03:59] coding/word_ladder#1: PASS 
+[10:04:02] coding/word_ladder#2: PASS 
+[10:04:20] coding/calculator#1: FAIL ValueError: Unexpected operator: -
+[10:04:40] coding/calculator#2: PASS 
+[10:04:46] coding/regex_match#1: PASS 
+[10:04:53] coding/regex_match#2: PASS 
+
+CODING: 25/28 trials passed (89%), token-limit hits 0, avg 7s/trial
+  merge_intervals: 2/2
+  roman: 0/2  e.g. accepted IIV
+  lru_cache: 2/2
+  parse_duration: 2/2
+  topo_sort: 2/2
+  edit_distance: 2/2
+  dijkstra: 2/2
+  spiral: 2/2
+  json_get: 2/2
+  token_bucket: 2/2
+  fix_binary_search: 2/2
+  word_ladder: 2/2
+  calculator: 1/2  e.g. ValueError: Unexpected operator: -
+  regex_match: 2/2

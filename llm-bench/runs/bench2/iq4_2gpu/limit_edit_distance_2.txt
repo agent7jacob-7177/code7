@@ -1,0 +1,176 @@
+ow i-1)
+            dp[0] = i         # Update dp[0] to curr[0]
+            ...
+    ```
+    Wait, `dp[0]` holds `prev[0]` at the start of iteration `i`.
+    Because `dp` array is reused.
+    At end of iteration `i-1`, `dp[0]` was set to `i-1`.
+    So at start of `i`, `dp[0]` is `i-1`.
+    So `prev_diag = dp[0]` captures `prev[0]`.
+    Then `dp[0] = i` updates it.
+    This looks correct.
+    
+    Let's verify.
+    Init: `dp` = `[0, 1, 2, ..., n]`. (Row 0).
+    `i=1`.
+    `prev_diag` = `dp[0]` = 0. (Correct, `prev[0]` for `a[:0]` is 0).
+    `dp[0]` = 1. (Correct, `curr[0]` for `a[:1]` is 1).
+    Inner loop `j=1`.
+    `temp` = `dp[1]` (which is 1, `prev[1]`).
+    Compute `dp[1]`.
+    Update `prev_diag` = `temp` (1).
+    Next `j=2`.
+    `prev_diag` is 1. This should be `prev[1]`.
+    Wait, `prev[1]` was the value at `dp[1]` before update.
+    In iteration `j=1`, `temp` held `dp[1]` (old value).
+    We stored it in `prev_diag` at end of loop.
+    So for `j=2`, `prev_diag` holds `prev[1]`.
+    Correct.
+    
+    So the logic `prev_diag = dp[0]` before update is correct.
+    
+    Wait, `enumerate` loop.
+    If I use `enumerate(b, 1)`, I don't have index `j` explicitly in a `range` loop, but `enumerate` yields it.
+    So I can use `j` from enumerate.
+    
+    ```python
+    for j, char_b in enumerate(b, 1):
+        temp = dp[j]
+        if char_a == char_b:
+            dp[j] = prev_diag
+        else:
+            # ...
+        prev_diag = temp
+    ```
+    This works perfectly.
+    
+    Let's double check the `min` logic again.
+    `val = temp` (prev[j])
+    `if dp[j-1] < val: val = dp[j-1]` (curr[j-1])
+    `if prev_diag < val: val = prev_diag` (prev[j-1])
+    `dp[j] = val + 1`
+    
+    Is `dp[j-1]` accessible?
+    Yes, `dp` is a list. `j` starts at 1. `j-1` is 0.
+    `dp[0]` was updated to `i` at start of row loop.
+    So `dp[j-1]` is `curr[j-1]`.
+    Correct.
+    
+    Wait, for `j=1`, `dp[0]` is `curr[0]`.
+    Is `curr[0]` correct for insertion cost?
+    Insertion cost is `curr[j-1] + 1`.
+    For `j=1`, insertion cost is `curr[0] + 1` = `i + 1`.
+    Let's check logic.
+    `temp` = `prev[1]`.
+    `prev_diag` = `prev[0]` = `i-1`.
+    `dp[0]` = `i`.
+    Mismatch case:
+    `val` = min(`prev[1]`, `curr[0]`, `prev[0]`).
+    `dp[1]` = `val + 1`.
+    Options:
+    1. Delete: `prev[1] + 1`. (Matches `temp + 1`).
+    2. Insert: `curr[0] + 1`. (Matches `dp[0] + 1`).
+    3. Subst: `prev[0] + 1`. (Matches `prev_diag + 1`).
+    Yes, correct.
+    
+    One detail:
+    `dp` array size.
+    `n` is length of `b`.
+    `dp` has size `n+1`. Indices `0..n`.
+    `enumerate(b, 1)` yields `j` from 1 to `n`.
+    Access `dp[j]` is valid.
+    Access `dp[j-1]` is valid (min index 0).
+    
+    Performance considerations:
+    List access `dp[j]` is fast.
+    Integer comparisons fast.
+    
+    What about `a` and `b` being very large?
+    Prompt: 1000 chars.
+    It's small.
+    
+    Final check on imports.
+    No imports needed.
+    
+    One edge case: `b` is empty.
+    `n=0`.
+    `dp` = `[0]`.
+    Loop `i` runs.
+    `prev_diag` = `dp[0]` (0).
+    `dp[0]` = `i`.
+    Inner loop `enumerate(b, 1)` -> empty (since `b` is empty).
+    Loop doesn't run.
+    `dp[0]` becomes `i`.
+    After loop, return `dp[0]` (which is `n`? No `dp[n]` where `n=0`).
+    Returns `dp[0]` which is `m`.
+    Wait, if `b` is empty, distance should be `m` (delete all chars from `a`).
+    My code returns `dp[n]` = `dp[0]` = `m`.
+    Correct.
+    Wait, `dp[0]` is updated in each row iteration.
+    After `m` iterations, `dp[0]` is `m`.
+    So returns `m`. Correct.
+    
+    What if `a` is empty?
+    `m=0`.
+    Returns `n` at start.
+    Correct.
+    
+    Wait, `if m == 0: return n`.
+    Handled.
+    
+    What if `a` and `b` are same?
+    Handled by `if a == b: return 0`.
+    Wait, if `a` and `b` are same, `edit_distance` should be 0.
+    My code returns 0.
+    If I remove that check, does it work?
+    If `a`="abc", `b`="abc".
+    `m=3, n=3`.
+    `dp` = `[0, 1, 2, 3]`.
+    `i=1` ('a'). `prev_diag`=0. `dp[0]`=1.
+    `j=1` ('a'). Match. `dp[1]` = `prev_diag` = 0. `prev_diag`=1 (old `dp[1]`).
+    Wait, `temp` was `dp[1]` (1). `prev_diag` becomes 1.
+    `j=2` ('b'). Mismatch. `temp`=2. `dp[1]`=0. `prev_diag`=1.
+    `val` = min(2, 0, 1) = 0. `dp[2]` = 1. `prev_diag`=2.
+    `j=3` ('c'). Mismatch. `temp`=3. `dp[2]`=1. `prev_diag`=2.
+    `val` = min(3, 1, 2) = 1. `dp[3]` = 2. `prev_diag`=3.
+    Row 1 result: `[1, 0, 1, 2]`.
+    Wait, dist("a", "abc") should be 2 (insert b, c).
+    Wait, `dp` array indices: 0, 1, 2, 3.
+    `dp[3]` is 2. Correct.
+    
+    `i=2` ('b'). `prev_diag`=1 (from `dp[0]` which is 1).
+    Wait, `dp[0]` was 1.
+    `prev_diag` = 1.
+    `dp[0]` = 2.
+    `j=1` ('a'). Mismatch. `temp`=0. `dp[0]`=2. `prev_diag`=1.
+    `val` = min(0, 2, 1) = 0. `dp[1]` = 1. `prev_diag`=0.
+    Wait, `dp[1]` became 1?
+    dist("ab", "a") is 1 (delete b).
+    Wait, `dp[1]` is dist("ab", "a").
+    Previous row `dp[1]` was 0 (dist("a", "a")).
+    Now it is 1. Correct.
+    `j=2` ('b'). Match. `dp[2]` = `prev_diag` (0).
+    Wait, `prev_diag` was 0 (from `temp` of `j=1`).
+    `temp` was `dp[2]` (old value 1).
+    Wait, in `j=1` step: `temp` was 0. `prev_diag` set to 0.
+    So for `j=2`, `prev_diag` is 0.
+    `dp[2]` set to 0.
+    dist("ab", "ab") should be 0.
+    Wait, `dp[2]` is dist("ab", "ab")?
+    No, `dp` indices correspond to `b` prefixes.
+    `b`="abc".
+    `dp[2]` corresponds to `b[:2]`="ab".
+    So `dp[2]` is dist("ab", "ab") = 0.
+    Correct.
+    `j=3` ('c'). Mismatch. `temp`=2 (old `dp[3]` was 2). `dp[2]`=0. `prev_diag`=1 (from `temp` of `j=2`? No).
+    Wait, `temp` at `j=2` was `dp[2]` old value (1).
+    So `prev_diag` becomes 1.
+    `val` = min(2, 0, 1) = 0. `dp[3]` = 1.
+    dist("ab", "abc") = 1. Correct.
+    
+    `i=3` ('c'). `prev_diag`=2 (from `dp[0]`=2).
+    `dp[0]`=3.
+    `j=1` ('a'). Mismatch. `temp`=1. `dp[0]`=3. `prev_diag`=2.
+    `val` = min(1, 3, 2) = 1. `dp[1]` = 2. `prev_diag`=1.
+    `j=2` ('b'). Mismatch. `temp`=0. `dp[1]`=2. `prev_diag`=1.
+    `val` = min(0, 2,
