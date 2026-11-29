@@ -1,0 +1,5 @@
+AGENTIC: 5/9 trials passed (56%), token-limit hits 0, avg 29s/trial
+  bugfix_inventory: 3/3
+  feature_slugify: 0/3  e.g. hidden tests fail: AssertionError | hermes rc=0 | 
+Done. Summary: Extended `slugify()` to support accent transliteration (strips accents, drops non-AS
+  feature_cli: 2/3  e.g. no-args exits 0 | hermes rc=0 | it output lines), `--ignore-case` (case-insensitive counting with lowercased output), and `-` for stdin to the wc_tool
