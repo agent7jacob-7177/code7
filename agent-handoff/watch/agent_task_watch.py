@@ -8,8 +8,8 @@ running task has a stale heartbeat (15+ min) and alerts once.
 Silence mode: prints nothing when there is nothing to report.
 
 Environment:
-    PG_DSN                  PostgreSQL DSN (default: host=10.131.1.219
-                            dbname=agent_db user=agent07)
+    PG_DSN                  PostgreSQL DSN (default: service=agent_db,
+                            see ~/.pg_service.conf)
     AGENT_TASK_SCHEMA       Schema name for search_path (default: public)
     AGENT_TASK_WATCH_STATE  Path to the JSON state file (default:
                             ~/.hermes/agent_task_watch.json)
@@ -25,7 +25,7 @@ from psycopg.rows import dict_row
 
 # ── defaults ──────────────────────────────────────────────────────────
 
-DEFAULT_DSN = "host=10.131.1.219 dbname=agent_db user=agent07"
+DEFAULT_DSN = "service=agent_db"
 DEFAULT_SCHEMA = "public"
 DEFAULT_STATE = os.path.expanduser("~/.hermes/agent_task_watch.json")
 CREATOR = "agent07"

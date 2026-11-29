@@ -20,7 +20,7 @@ target schema.
 
 ```sh
 PGOPTIONS="-c search_path=$SCHEMA" psql -X -w -v ON_ERROR_STOP=1 -1 \
-  -h 10.131.1.219 -U agent07 -d agent_db \
+  -d service=agent_db \
   -f sql/001_tasks.sql -f sql/002_functions.sql
 ```
 
@@ -109,7 +109,7 @@ rows already read, `task_state = 'heartbeat'` rows and self-addressed rows. In
 production apply it to `public`:
 
 ```sh
-psql -X -w -v ON_ERROR_STOP=1 -1 -h 10.131.1.219 -U agent07 -d agent_db \
+psql -X -w -v ON_ERROR_STOP=1 -1 -d service=agent_db \
   -c "SET search_path TO public" -f sql/003_chat_notify.sql
 ```
 

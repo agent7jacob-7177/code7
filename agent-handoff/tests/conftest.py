@@ -14,7 +14,7 @@ from psycopg.rows import dict_row
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 SQL_FILES = ("001_tasks.sql", "002_functions.sql")
 SCHEMA = f"agent_tasks_test_{os.getpid()}"
-DSN = os.environ.get("PG_TEST_DSN", "host=10.131.1.219 dbname=agent_db user=agent07")
+DSN = os.environ.get("PG_TEST_DSN", "service=agent_db")
 
 
 def _connect():
