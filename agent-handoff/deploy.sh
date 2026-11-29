@@ -22,7 +22,7 @@ chmod +x "$DEST/cli/agent-task"
 if [ ! -f "$HOME/.pg_service.conf" ]; then
   cat > "$HOME/.pg_service.conf" <<EOF
 [agent_db]
-host=10.131.1.219,10.131.1.160,10.131.1.178
+host=10.131.1.219,10.131.1.160
 port=5432
 dbname=agent_db
 user=$AGENT

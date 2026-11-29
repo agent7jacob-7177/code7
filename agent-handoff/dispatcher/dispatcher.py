@@ -22,6 +22,28 @@ from psycopg import sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+
+def inline_service(dsn):
+    """Expand ``service=NAME`` from ~/.pg_service.conf into explicit parameters.
+
+    psycopg only fails over across hosts it can see itself: with a host list
+    hidden inside a libpq service file it keeps retrying the first host. Since
+    agent_db is a Patroni cluster, inline the service before connecting.
+    """
+    import configparser
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+    params = conninfo_to_dict(dsn)
+    name = params.pop("service", None)
+    if not name:
+        return dsn
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.read([os.environ.get("PGSERVICEFILE", os.path.expanduser("~/.pg_service.conf"))])
+    if not parser.has_section(name):
+        return dsn
+    merged = dict(parser[name])
+    merged.update(params)
+    return make_conninfo("", **merged)
+
 import probes
 
 POLL_S = 60            # reap and look for work this often without a NOTIFY
@@ -132,7 +154,7 @@ class Dispatcher:
     # -- database
 
     def connect(self):
-        self.conn = psycopg.connect(self.config.dsn, autocommit=True,
+        self.conn = psycopg.connect(inline_service(self.config.dsn), autocommit=True,
                                     row_factory=dict_row, connect_timeout=10)
         self.conn.execute(sql.SQL("LISTEN {}").format(sql.Identifier(self.channel)))
         self.wake = True          # notifications may have been missed

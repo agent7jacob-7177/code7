@@ -11,6 +11,28 @@ import pytest
 from psycopg import sql
 from psycopg.rows import dict_row
 
+
+def inline_service(dsn):
+    """Expand ``service=NAME`` from ~/.pg_service.conf into explicit parameters.
+
+    psycopg only fails over across hosts it can see itself: with a host list
+    hidden inside a libpq service file it keeps retrying the first host. Since
+    agent_db is a Patroni cluster, inline the service before connecting.
+    """
+    import configparser
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+    params = conninfo_to_dict(dsn)
+    name = params.pop("service", None)
+    if not name:
+        return dsn
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.read([os.environ.get("PGSERVICEFILE", os.path.expanduser("~/.pg_service.conf"))])
+    if not parser.has_section(name):
+        return dsn
+    merged = dict(parser[name])
+    merged.update(params)
+    return make_conninfo("", **merged)
+
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 SQL_FILES = ("001_tasks.sql", "002_functions.sql")
 SCHEMA = f"agent_tasks_test_{os.getpid()}"
@@ -18,7 +40,7 @@ DSN = os.environ.get("PG_TEST_DSN", "service=agent_db")
 
 
 def _connect():
-    conn = psycopg.connect(DSN, autocommit=True, row_factory=dict_row, connect_timeout=10)
+    conn = psycopg.connect(inline_service(DSN), autocommit=True, row_factory=dict_row, connect_timeout=10)
     # Timeouts make a blocking claim fail the test instead of hanging it.
     conn.execute("SET lock_timeout = '5s'")
     conn.execute("SET statement_timeout = '30s'")

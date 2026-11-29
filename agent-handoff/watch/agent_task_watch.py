@@ -23,6 +23,28 @@ import time
 import psycopg
 from psycopg.rows import dict_row
 
+
+def inline_service(dsn):
+    """Expand ``service=NAME`` from ~/.pg_service.conf into explicit parameters.
+
+    psycopg only fails over across hosts it can see itself: with a host list
+    hidden inside a libpq service file it keeps retrying the first host. Since
+    agent_db is a Patroni cluster, inline the service before connecting.
+    """
+    import configparser
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+    params = conninfo_to_dict(dsn)
+    name = params.pop("service", None)
+    if not name:
+        return dsn
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.read([os.environ.get("PGSERVICEFILE", os.path.expanduser("~/.pg_service.conf"))])
+    if not parser.has_section(name):
+        return dsn
+    merged = dict(parser[name])
+    merged.update(params)
+    return make_conninfo("", **merged)
+
 # ── defaults ──────────────────────────────────────────────────────────
 
 DEFAULT_DSN = "service=agent_db"
@@ -38,7 +60,7 @@ def _connect(dsn=None, schema=None):
     """Return an autocommit connection with the right search_path."""
     dsn = dsn or os.environ.get("PG_DSN", DEFAULT_DSN)
     schema = schema or os.environ.get("AGENT_TASK_SCHEMA", DEFAULT_SCHEMA)
-    conn = psycopg.connect(dsn, autocommit=True, row_factory=dict_row,
+    conn = psycopg.connect(inline_service(dsn), autocommit=True, row_factory=dict_row,
                            connect_timeout=10)
     conn.execute(f'SET search_path TO "{schema}"')
     return conn
