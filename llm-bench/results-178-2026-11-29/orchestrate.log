@@ -1,0 +1,20 @@
+[10:38:08] stopping qwen-local (production)
+[10:38:12] starting qwen_iq3
+qwen_iq3 gpu: 6902 MiB
+qwen_iq3 rss: 13.0 GB
+[10:47:54] qwen_iq3 finished (exit 0)
+[10:48:01] starting gptoss20b
+gptoss20b gpu: 6882 MiB
+gptoss20b rss: 11.1 GB
+[11:28:07] gptoss20b finished (exit 0)
+[11:28:14] starting qwen_iq4
+qwen_iq4 gpu: 6932 MiB
+qwen_iq4 rss: 16.4 GB
+[11:44:23] qwen_iq4 finished (exit 0)
+[11:44:30] starting gemma26b
+gemma26b gpu: 6760 MiB
+gemma26b rss: 13.2 GB
+[11:59:45] gemma26b finished (exit 0)
+[11:59:53] restoring qwen-local
+[12:00:03] qwen-local back up
+[12:00:03] done
