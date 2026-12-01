@@ -71,9 +71,29 @@ agent-task add --to agent7 --title T --brief-file F --project books --phase "1 S
   --label content --depends-on 123 --depends-on 124
 agent-task add --to jacob --kind admin --title "Review the draft" --project books --hold
 agent-task board [--project books] [--all]
-agent-task close ID --result "what was done" [--url PR]
+agent-task start ID [--worker "Claude Code Opus"]      # in progress, for assignees without a dispatcher
+agent-task close ID --result "what was done" [--url PR] [--cost 2.79] [--worker "Claude Code Opus"]
+agent-task cost ID 2.79 [--worker W]                   # record cost or worker afterwards
 agent-task hold ID | release ID [--force]
 ```
+
+### Dashboard
+
+`sql/006_dashboard.sql` adds `started_at`, `worker` and `cost_usd` to `agent_tasks`, and the read-only
+views `agent_task_dash` (one row per task with a display `state`: todo, in progress, needs jacob,
+waiting, problem, done, cancelled) and `agent_task_activity` (the event log with task titles). The
+Grafana user `grafana_ro` can read only these views, `agent_task_board`, `agent_project_progress` and
+`agent_projects`.
+
+The Grafana dashboard "Projects and tasks" (uid `projects`) is generated:
+
+```sh
+python3 grafana/build_task_dashboard.py > projects.json
+# copy to grafana:/var/lib/grafana/dashboards/projects/projects.json (file-provisioned, loads within a minute)
+```
+
+`cost_usd` is the model cost of a task. On a subscription it is the value used, not money billed;
+tasks run by the local models are recorded as 0.
 
 Applying a change to `agent_tasks` columns: do it when no task is claimed or
 running, in one transaction with `lock_timeout`. Each running dispatcher then

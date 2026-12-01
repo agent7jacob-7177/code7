@@ -265,10 +265,34 @@ def _bool_call(query, params, yes, no):
         conn.close()
 
 
+def _record_cost(task_id, cost, worker):
+    if cost is None and worker is None:
+        return
+    conn = _connect()
+    try:
+        conn.execute("SELECT task_cost(%s::bigint, %s, %s::numeric, %s)", (task_id, _actor(), cost, worker))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def cmd_close(args):
     """task_close wrapper: finish a task no dispatcher is running."""
+    _record_cost(args.id, args.cost, args.worker)
     _bool_call("task_close(%s::bigint, %s, %s, %s)", (args.id, _actor(), args.result, args.url),
                "closed", "not closed (task is claimed, running, done or cancelled)")
+
+
+def cmd_start(args):
+    """Mark a queued task as being worked on (for assignees without a dispatcher)."""
+    _bool_call("task_work_start(%s::bigint, %s, %s)", (args.id, _actor(), args.worker),
+               "started", "not started (task is not queued)")
+
+
+def cmd_cost(args):
+    """Record what a task cost, and optionally who did it."""
+    _bool_call("task_cost(%s::bigint, %s, %s::numeric, %s)", (args.id, _actor(), args.usd, args.worker),
+               "recorded", "not recorded (no such task)")
 
 
 def cmd_hold(args):
@@ -369,7 +393,20 @@ def main():
     p_close.add_argument("id", type=int)
     p_close.add_argument("--result", default=None)
     p_close.add_argument("--url", default=None)
+    p_close.add_argument("--cost", type=float, default=None, help="Model cost in USD")
+    p_close.add_argument("--worker", default=None, help='Who did it, e.g. "Claude Code Opus"')
     p_close.set_defaults(func=cmd_close)
+
+    p_start = sub.add_parser("start", help="Mark a queued task as in progress (no dispatcher)")
+    p_start.add_argument("id", type=int)
+    p_start.add_argument("--worker", default=None)
+    p_start.set_defaults(func=cmd_start)
+
+    p_cost = sub.add_parser("cost", help="Record a task's cost and worker")
+    p_cost.add_argument("id", type=int)
+    p_cost.add_argument("usd", type=float)
+    p_cost.add_argument("--worker", default=None)
+    p_cost.set_defaults(func=cmd_cost)
 
     # hold / release
     p_hold = sub.add_parser("hold", help="Put a queued task on manual hold")

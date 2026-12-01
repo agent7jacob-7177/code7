@@ -34,7 +34,8 @@ def inline_service(dsn):
     return make_conninfo("", **merged)
 
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
-SQL_FILES = ("001_tasks.sql", "002_functions.sql", "004_projects.sql", "005_project_functions.sql")
+SQL_FILES = ("001_tasks.sql", "002_functions.sql", "004_projects.sql", "005_project_functions.sql",
+             "006_dashboard.sql")
 SCHEMA = f"agent_tasks_test_{os.getpid()}"
 DSN = os.environ.get("PG_TEST_DSN", "service=agent_db")
 
