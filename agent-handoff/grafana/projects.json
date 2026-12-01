@@ -1,0 +1,74 @@
+{
+  "uid": "projects",
+  "title": "Projects and tasks",
+  "tags": ["projects", "tasks"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {"from": "now-7d", "to": "now"},
+  "templating": {
+    "list": [
+      {
+        "name": "project",
+        "label": "Project",
+        "type": "query",
+        "datasource": {"type": "grafana-postgresql-datasource", "uid": "agentdb"},
+        "query": "select key from agent_projects order by 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "current": {"text": "All", "value": "$__all"}
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "table", "title": "Progress by phase",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "agentdb"},
+      "targets": [{"refId": "A", "format": "table", "rawQuery": true,
+        "rawSql": "select project, phase, done, total, in_progress as \"in progress\", ready, on_hold as \"on hold\", problem as \"blocked or failed\" from agent_project_progress where project in ($project) order by project, phase"}],
+      "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
+        {"matcher": {"id": "byName", "options": "blocked or failed"}, "properties": [
+          {"id": "custom.cellOptions", "value": {"type": "color-text"}},
+          {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": "text", "value": null}, {"color": "red", "value": 1}]}}]}]},
+      "options": {"showHeader": true}
+    },
+    {
+      "id": 2, "type": "table", "title": "Waiting on Jacob",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "agentdb"},
+      "targets": [{"refId": "A", "format": "table", "rawQuery": true,
+        "rawSql": "select id, project, phase, title from agent_task_board where assignee = 'jacob' and status = 'queued' and project in ($project) order by project, phase, id"}],
+      "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
+        {"matcher": {"id": "byName", "options": "id"}, "properties": [{"id": "custom.width", "value": 70}]}]},
+      "options": {"showHeader": true}
+    },
+    {
+      "id": 3, "type": "table", "title": "Open tasks",
+      "gridPos": {"x": 0, "y": 8, "w": 24, "h": 14},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "agentdb"},
+      "targets": [{"refId": "A", "format": "table", "rawQuery": true,
+        "rawSql": "select id, project, phase, kind, assignee as owner, case when status = 'queued' then 'ready' when status = 'hold' then 'on hold' else status end as status, case when cardinality(waiting_on) > 0 then (select string_agg('#' || w, ', ') from unnest(waiting_on) w) when status = 'hold' then 'held by hand' else '' end as \"waiting on\", title, updated_at as updated from agent_task_board where status not in ('done','cancelled') and kind <> 'epic' and project in ($project) order by project, phase, id"}],
+      "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
+        {"matcher": {"id": "byName", "options": "id"}, "properties": [{"id": "custom.width", "value": 70}]},
+        {"matcher": {"id": "byName", "options": "status"}, "properties": [
+          {"id": "custom.cellOptions", "value": {"type": "color-text"}},
+          {"id": "mappings", "value": [{"type": "value", "options": {
+            "ready": {"color": "green", "index": 0}, "running": {"color": "blue", "index": 1}, "claimed": {"color": "blue", "index": 2},
+            "on hold": {"color": "text", "index": 3}, "blocked": {"color": "red", "index": 4}, "failed": {"color": "red", "index": 5}}}]}]}]},
+      "options": {"showHeader": true}
+    },
+    {
+      "id": 4, "type": "table", "title": "Finished in the selected time range",
+      "gridPos": {"x": 0, "y": 22, "w": 24, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "agentdb"},
+      "targets": [{"refId": "A", "format": "table", "rawQuery": true,
+        "rawSql": "select id, project, phase, assignee as owner, title, result_url as link, updated_at as finished from agent_task_board where status = 'done' and project in ($project) and $__timeFilter(updated_at) order by updated_at desc limit 100"}],
+      "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
+        {"matcher": {"id": "byName", "options": "id"}, "properties": [{"id": "custom.width", "value": 70}]}]},
+      "options": {"showHeader": true}
+    }
+  ]
+}

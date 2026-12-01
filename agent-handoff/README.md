@@ -8,6 +8,9 @@ Postgres task queue for handing work between agents. Design and task list:
   `task_heartbeat`, `task_finish`, `task_crashed`, `task_reap`, `task_retry`,
   `task_cancel`.
 
+- `sql/004_projects.sql`, `sql/005_project_functions.sql`: projects, phases,
+  dependencies and the `hold` status (see Task management).
+
 - `dispatcher/dispatcher.py`: one daemon per host. `dispatcher/probes.py` has
   its log, git and process probes.
 
@@ -21,7 +24,8 @@ target schema.
 ```sh
 PGOPTIONS="-c search_path=$SCHEMA" psql -X -w -v ON_ERROR_STOP=1 -1 \
   -d service=agent_db \
-  -f sql/001_tasks.sql -f sql/002_functions.sql
+  -f sql/001_tasks.sql -f sql/002_functions.sql \
+  -f sql/004_projects.sql -f sql/005_project_functions.sql
 ```
 
 Passwords come from `~/.pgpass`; never put them in files or commands.
@@ -36,6 +40,48 @@ Passwords come from `~/.pgpass`; never put them in files or commands.
   `NOTIFY agent_task_events` is sent when a task becomes done, blocked or failed,
   including failure after a crash or expired lease. The payload is the task id.
   Channels are database-wide, not per schema.
+
+## Task management (projects, phases, dependencies)
+
+`sql/004_projects.sql` and `sql/005_project_functions.sql` turn the queue into
+the place where project tasks live. They are additive: the old functions and
+the old CLI calls keep working. `sql/004_rollback.sql` undoes them.
+
+- `agent_projects`: one row per project. `agent_tasks` gains `project`,
+  `phase`, `kind`, `labels`, `size`, `parent_id` (the phase epic) and
+  `hold_reason`.
+- `kind`: `task` (the default, the only kind a dispatcher claims), `epic`,
+  `admin` (a human's item) and `gate` (an outside condition a script closes).
+- Status `hold`: not ready. `hold_reason` is `deps` (waiting on
+  `agent_task_deps`, released by a trigger when the last dependency becomes
+  `done`) or `manual` (stays until `task_release`).
+- `task_plan` creates a task with these fields. `task_close` finishes a task
+  that no dispatcher runs (also a blocked or failed one finished by hand).
+  `task_hold` and `task_release` move a task between `queued` and `hold`.
+- Views without the brief: `agent_task_board` (with `waiting_on`) and
+  `agent_project_progress`. The read-only role `grafana_ro` can select only
+  these and `agent_projects`.
+- Assignees: `agent07`, `agent7` and `agent007` are dispatchers.
+  `agent07-main` is the main agent on agent07, `jacob` is Jacob, `gate` is a
+  script. Nothing listens for the last three, so their `queued` means "ready".
+
+```sh
+agent-task project add books --name "Small Fleet Ops books" --repo owner/repo
+agent-task add --to agent7 --title T --brief-file F --project books --phase "1 Setup" \
+  --label content --depends-on 123 --depends-on 124
+agent-task add --to jacob --kind admin --title "Review the draft" --project books --hold
+agent-task board [--project books] [--all]
+agent-task close ID --result "what was done" [--url PR]
+agent-task hold ID | release ID [--force]
+```
+
+Applying a change to `agent_tasks` columns: do it when no task is claimed or
+running, in one transaction with `lock_timeout`. Each running dispatcher then
+exits once with `cached plan must not change result type` on its next
+`task_claim` and systemd restarts it within 10 s, so an idle queue is required.
+
+Grafana: `grafana/projects.json` is the "Projects and tasks" dashboard
+(data source uid `agentdb`, provisioned on the grafana host).
 
 ## Dispatcher
 
