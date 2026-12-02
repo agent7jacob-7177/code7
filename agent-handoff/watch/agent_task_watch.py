@@ -11,6 +11,7 @@ Environment:
     PG_DSN                  PostgreSQL DSN (default: service=agent_db,
                             see ~/.pg_service.conf)
     AGENT_TASK_SCHEMA       Schema name for search_path (default: public)
+    AGENT_TASK_HUMANS       Actors whose own events raise no alert (default: jacob)
     AGENT_TASK_WATCH_STATE  Path to the JSON state file (default:
                             ~/.hermes/agent_task_watch.json)
 """
@@ -52,6 +53,7 @@ DEFAULT_SCHEMA = "public"
 DEFAULT_STATE = os.path.expanduser("~/.hermes/agent_task_watch.json")
 CREATOR = "agent07"
 SILENT_S = 15 * 60  # 15 minutes
+HUMAN_ACTORS = {x.strip() for x in os.environ.get("AGENT_TASK_HUMANS", "jacob").split(",") if x.strip()}
 
 
 # ── connection ────────────────────────────────────────────────────────
@@ -125,7 +127,7 @@ def main():
             "AND EXISTS (SELECT 1 FROM agent_tasks "
             "            WHERE id = agent_task_events.task_id "
             "            AND created_by = %s) "
-            "RETURNING id, task_id, kind, detail, at",
+            "RETURNING id, task_id, actor, kind, detail, at",
             (CREATOR,),
         )
         unseen = cur.fetchall()
@@ -145,6 +147,11 @@ def main():
         detail = ev["detail"] or ""
         at = ev["at"]
         task_id = ev["task_id"]
+
+        # Changes Jacob made himself (Task Desk writes them with actor jacob) are not news to him.
+        # The main agent reads them with `agent-task events --actor jacob --since ...`.
+        if ev["actor"] in HUMAN_ACTORS:
+            continue
 
         if kind == "done":
             alerts.append(f"Task #{task_id} done: {detail}")

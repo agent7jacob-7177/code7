@@ -171,3 +171,24 @@ def test_add_records_me_as_creator(db, agent, schema, tmp_path):
     assert row["created_by"] == CREATOR  # = $AGENT_TASK_ME from _cli_env
     assert row["assignee"] == agent
     assert row["brief"] == "do the thing"
+
+
+def test_events_by_actor_and_since_reads_without_marking_seen(db, connect, agent, schema):
+    """--actor/--since list matching events across all tasks and leave seen_by_creator alone."""
+    task_id = enqueue(db, agent, title="edited by hand", brief="check")
+    db.execute("INSERT INTO agent_task_events (task_id, actor, kind, detail) VALUES (%s, 'jacob', 'held', 'manual')",
+               (task_id,))
+    db.execute("INSERT INTO agent_task_events (task_id, actor, kind, detail, at) "
+               "VALUES (%s, 'jacob', 'edited', 'old edit', now() - interval '3 days')", (task_id,))
+
+    r = cli("events", "--actor", "jacob", "--since", "2h", schema=schema)
+    assert r.returncode == 0, r.stderr
+    assert f"#{task_id} edited by hand" in r.stdout and "jacob held: manual" in r.stdout
+    assert "old edit" not in r.stdout and "created" not in r.stdout
+    assert "(1 event(s))" in r.stdout
+
+    assert "(2 event(s))" in cli("events", "--actor", "jacob", schema=schema).stdout
+    assert "(0 event(s))" in cli("events", "--actor", "nobody", "--since", "2026-01-01", schema=schema).stdout
+    unseen = db.execute("SELECT count(*) AS n FROM agent_task_events WHERE task_id = %s AND NOT seen_by_creator",
+                        (task_id,)).fetchone()["n"]
+    assert unseen == 3

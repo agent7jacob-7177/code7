@@ -77,6 +77,15 @@ agent-task cost ID 2.79 [--worker W]                   # record cost or worker a
 agent-task hold ID | release ID [--force]
 ```
 
+### Changes made by hand (Task Desk)
+Jacob changes tasks in Task Desk (repo `taskdesk`, `http://10.131.1.160:8787`), which calls the same SQL
+functions with actor `jacob`. The watcher raises no alert for those events (`AGENT_TASK_HUMANS`, default
+`jacob`): he made them. The main agent reads them at the start of a work turn and acts on them:
+
+```sh
+agent-task events --actor jacob --since 1d    # also 90m, 2h or a timestamp; read-only, marks nothing seen
+```
+
 ### Dashboard
 
 `sql/006_dashboard.sql` adds `started_at`, `worker` and `cost_usd` to `agent_tasks`, and the read-only

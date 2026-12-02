@@ -10,6 +10,7 @@ Environment:
 
 import argparse
 import os
+import re
 import sys
 import getpass
 import pwd
@@ -183,8 +184,45 @@ def cmd_retry(args):
         conn.close()
 
 
+def _since(text):
+    """'90m', '2h', '3d' -> SQL interval text; anything else is taken as a timestamp."""
+    m = re.fullmatch(r"(\d+)\s*([mhd])", text.strip())
+    if m:
+        return "now() - %s::interval", f"{m.group(1)} {dict(m='minutes', h='hours', d='days')[m.group(2)]}"
+    return "%s::timestamptz", text
+
+
+def cmd_events_query(args):
+    """Events by actor and/or time, across all tasks. Read-only: nothing is marked seen."""
+    where, params = [], []
+    if args.actor:
+        where.append("e.actor = %s")
+        params.append(args.actor)
+    if args.since:
+        expr, value = _since(args.since)
+        where.append(f"e.at >= {expr}")
+        params.append(value)
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT e.task_id, e.actor, e.kind, e.detail, e.at, t.title, t.status "
+            "FROM agent_task_events e JOIN agent_tasks t ON t.id = e.task_id "
+            "WHERE " + " AND ".join(where) + " ORDER BY e.at, e.id",
+            params,
+        ).fetchall()
+    finally:
+        conn.close()
+    for r in rows:
+        detail = (r["detail"] or "").replace("\n", " | ")
+        print(f"[{r['at']:%Y-%m-%d %H:%M}] #{r['task_id']} {r['title']} (now {r['status']}): "
+              f"{r['actor']} {r['kind']}" + (f": {detail}" if detail else ""))
+    print(f"({len(rows)} event(s))")
+
+
 def cmd_events(args):
     """Print unseen events for created_by=$AGENT_TASK_ME, mark seen."""
+    if args.actor or args.since:
+        return cmd_events_query(args)
     me = os.environ.get("AGENT_TASK_ME", DEFAULT_ME)
     conn = _connect()
     try:
@@ -380,6 +418,9 @@ def main():
     # events
     p_events = sub.add_parser("events", help="Show unseen events")
     p_events.add_argument("--unseen", action="store_true", help="Show unseen events (default)")
+    p_events.add_argument("--actor", help="Only events by this actor, e.g. jacob (changes made in Task Desk); "
+                                          "with --actor or --since nothing is marked seen")
+    p_events.add_argument("--since", help="Only events since then: 90m, 2h, 3d or a timestamp")
     p_events.set_defaults(func=cmd_events)
 
     # board
