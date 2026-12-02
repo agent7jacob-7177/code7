@@ -7,8 +7,11 @@ Install: copy the JSON to /var/lib/grafana/dashboards/projects/projects.json on 
 (file-provisioned, picked up within a minute).
 """
 import json
+import os
 
 DS = {"type": "grafana-postgresql-datasource", "uid": "agentdb"}
+# Task Desk, the web interface for changing tasks (taskdesk repo); override with TASKDESK_URL.
+TASKDESK = os.environ.get("TASKDESK_URL", "http://10.131.1.160:8787")
 SCOPE = "project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody'"
 LINK = ("case when github_ref like '%/%#%' then 'https://github.com/' || replace(github_ref, '#', '/issues/') "
         "else result_url end as link")
@@ -68,6 +71,12 @@ def linked(name):
     return col(name, prop("links", [{"title": "Open", "url": "${__data.fields.link}", "targetBlank": True}]))
 
 
+def task_id(name="#", w=55):
+    """The task number opens that task in Task Desk (view, edit, change status) in a new tab."""
+    return col(name, width(w), prop("links", [{"title": "Open in Task Desk", "targetBlank": True,
+                                               "url": TASKDESK + "/task/${__value.raw}"}]))
+
+
 def chip(name, mapping, w=110):
     """Text in a colour per value: {value: colour}."""
     options = {k: {"color": v, "index": i} for i, (k, v) in enumerate(mapping.items())}
@@ -119,7 +128,7 @@ panels = [
           f"""select id as "#", title as task, project, worker as "who is on it",
                      started_at as started, heartbeat_at as "last update", {LINK}
                 from agent_task_dash where {SCOPE} and state = 'in progress' order by started_at""",
-          [col("#", width(55)), linked("task"), col("project", width(130)), col("who is on it", width(220)),
+          [task_id(), linked("task"), col("project", width(130)), col("who is on it", width(220)),
            ago("started", 140), ago("last update", 140), hidden("link")] + blank("started", "last update"),
           "What is being worked on and by whom.", empty="Nothing is being worked on right now"),
     table("Needs your input", 0, 11, 12, 8,
@@ -133,7 +142,7 @@ panels = [
                 from agent_task_dash
                where project in ($project) and assignee = 'jacob' and status in ('queued', 'hold')
                order by (state <> 'needs jacob'), phase, id""",
-          [col("#", width(55)), linked("what I need from you"), col("project", width(105)),
+          [task_id(), linked("what I need from you"), col("project", width(105)),
            chip("when", {"now": PURPLE, "later": GREY}, 65), col("comes up", width(165)), hidden("link")],
           "\"now\" items are waiting on you today. \"later\" items are yours too, but something else has to finish first.",
           empty="Nothing needs you"),
@@ -141,7 +150,7 @@ panels = [
     table("Up next", 12, 11, 12, 8,
           f"""select id as "#", title as task, project, phase, assignee as owner, {LINK}
                 from agent_task_dash where {SCOPE} and state = 'todo' order by priority desc, id""",
-          [col("#", width(55)), linked("task"), col("project", width(105)), col("phase", width(165)),
+          [task_id(), linked("task"), col("project", width(105)), col("phase", width(165)),
            col("owner", width(115)), hidden("link")] + blank("phase"),
           "Ready to start, in the order they will be picked up.", empty="The queue is empty"),
 
@@ -188,7 +197,7 @@ panels = [
                      worker as "completed by", cost_usd as cost, result, {LINK}
                 from agent_task_dash where {SCOPE} and state = 'done' and $__timeFilter(updated_at)
                order by updated_at desc limit 300""",
-          [ago("finished", 125), col("#", width(55)), linked("task"), col("project", width(115)),
+          [ago("finished", 125), task_id(), linked("task"), col("project", width(115)),
            col("completed by", width(190)),
            col("cost", width(80), prop("unit", "currencyUSD"), prop("decimals", 2), prop("custom.align", "right")),
            col("result", width(600)), hidden("link")] + blank("cost", "result"),
@@ -231,7 +240,7 @@ panels = [
                      {LINK}
                 from agent_task_dash where {SCOPE} and state = 'waiting' and assignee <> 'jacob'
                order by project_name, phase, id""",
-          [col("#", width(55)), linked("task"), col("project", width(105)), col("phase", width(110)),
+          [task_id(), linked("task"), col("project", width(105)), col("phase", width(110)),
            col("waiting for", width(160)), hidden("link")] + blank("phase"), empty="Nothing is on hold"),
 
     # ── trouble and history ─────────────────────────────────────────────────
@@ -239,12 +248,12 @@ panels = [
           f"""select id as "#", title as task, project, status, worker as who,
                      updated_at as "since", left(coalesce(error, result, ''), 160) as "what happened", {LINK}
                 from agent_task_dash where {SCOPE} and state = 'problem' order by updated_at desc""",
-          [col("#", width(55)), linked("task"), col("project", width(105)),
+          [task_id(), linked("task"), col("project", width(105)),
            chip("status", {"failed": RED, "blocked": ORANGE}, 75), col("who", width(190)),
            ago("since", 115), hidden("what happened"), hidden("link")],
           "Tasks that stopped without finishing. Retry, finish by hand or cancel them.", empty="Nothing failed"),
     table("Recent activity", 0, 56, 24, 9,
-          """select at as "when", kind as event, '#' || task_id || '  ' || title as task, actor as by,
+          """select at as "when", kind as event, '#' || task_id || '  ' || title as task, task_id, actor as by,
                     left(coalesce(detail, ''), 140) as detail
                from agent_task_activity where project in ($project) and $__timeFilter(at)
               order by at desc limit 200""",
@@ -253,7 +262,9 @@ panels = [
                           "running": ORANGE, "failed": RED, "blocked": RED, "crashed": RED,
                           "cancelled": GREY, "held": GREY, "released": BLUE,
                           "requeued": ORANGE, "retry": ORANGE}, 85),
-           col("task", width(560)), col("by", width(110))], empty="No activity in this time range"),
+           col("task", width(560), prop("links", [{"title": "Open in Task Desk", "targetBlank": True,
+                                                    "url": TASKDESK + "/task/${__data.fields.task_id}"}])),
+           hidden("task_id"), col("by", width(110))], empty="No activity in this time range"),
 ]
 
 dashboard = {
@@ -263,7 +274,9 @@ dashboard = {
     "tags": ["projects", "tasks"],
     "timezone": "browser",
     "schemaVersion": 39,
-    "version": 2,
+    "version": 3,
+    "links": [{"title": "Task Desk (edit tasks)", "type": "link", "icon": "external link",
+               "url": TASKDESK, "targetBlank": True}],
     "editable": True,
     "graphTooltip": 1,
     "refresh": "1m",

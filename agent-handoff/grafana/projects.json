@@ -1,74 +1,2213 @@
 {
-  "uid": "projects",
-  "title": "Projects and tasks",
-  "tags": ["projects", "tasks"],
-  "timezone": "browser",
-  "schemaVersion": 39,
-  "version": 1,
-  "refresh": "1m",
-  "time": {"from": "now-7d", "to": "now"},
-  "templating": {
-    "list": [
-      {
-        "name": "project",
-        "label": "Project",
-        "type": "query",
-        "datasource": {"type": "grafana-postgresql-datasource", "uid": "agentdb"},
-        "query": "select key from agent_projects order by 1",
-        "refresh": 1,
-        "multi": true,
-        "includeAll": true,
-        "current": {"text": "All", "value": "$__all"}
-      }
-    ]
-  },
-  "panels": [
-    {
-      "id": 1, "type": "table", "title": "Progress by phase",
-      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
-      "datasource": {"type": "grafana-postgresql-datasource", "uid": "agentdb"},
-      "targets": [{"refId": "A", "format": "table", "rawQuery": true,
-        "rawSql": "select project, phase, done, total, in_progress as \"in progress\", ready, on_hold as \"on hold\", problem as \"blocked or failed\" from agent_project_progress where project in ($project) order by project, phase"}],
-      "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
-        {"matcher": {"id": "byName", "options": "blocked or failed"}, "properties": [
-          {"id": "custom.cellOptions", "value": {"type": "color-text"}},
-          {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": "text", "value": null}, {"color": "red", "value": 1}]}}]}]},
-      "options": {"showHeader": true}
-    },
-    {
-      "id": 2, "type": "table", "title": "Waiting on Jacob",
-      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
-      "datasource": {"type": "grafana-postgresql-datasource", "uid": "agentdb"},
-      "targets": [{"refId": "A", "format": "table", "rawQuery": true,
-        "rawSql": "select id, project, phase, title from agent_task_board where assignee = 'jacob' and status = 'queued' and project in ($project) order by project, phase, id"}],
-      "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
-        {"matcher": {"id": "byName", "options": "id"}, "properties": [{"id": "custom.width", "value": 70}]}]},
-      "options": {"showHeader": true}
-    },
-    {
-      "id": 3, "type": "table", "title": "Open tasks",
-      "gridPos": {"x": 0, "y": 8, "w": 24, "h": 14},
-      "datasource": {"type": "grafana-postgresql-datasource", "uid": "agentdb"},
-      "targets": [{"refId": "A", "format": "table", "rawQuery": true,
-        "rawSql": "select id, project, phase, kind, assignee as owner, case when status = 'queued' then 'ready' when status = 'hold' then 'on hold' else status end as status, case when cardinality(waiting_on) > 0 then (select string_agg('#' || w, ', ') from unnest(waiting_on) w) when status = 'hold' then 'held by hand' else '' end as \"waiting on\", title, updated_at as updated from agent_task_board where status not in ('done','cancelled') and kind <> 'epic' and project in ($project) order by project, phase, id"}],
-      "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
-        {"matcher": {"id": "byName", "options": "id"}, "properties": [{"id": "custom.width", "value": 70}]},
-        {"matcher": {"id": "byName", "options": "status"}, "properties": [
-          {"id": "custom.cellOptions", "value": {"type": "color-text"}},
-          {"id": "mappings", "value": [{"type": "value", "options": {
-            "ready": {"color": "green", "index": 0}, "running": {"color": "blue", "index": 1}, "claimed": {"color": "blue", "index": 2},
-            "on hold": {"color": "text", "index": 3}, "blocked": {"color": "red", "index": 4}, "failed": {"color": "red", "index": 5}}}]}]}]},
-      "options": {"showHeader": true}
-    },
-    {
-      "id": 4, "type": "table", "title": "Finished in the selected time range",
-      "gridPos": {"x": 0, "y": 22, "w": 24, "h": 8},
-      "datasource": {"type": "grafana-postgresql-datasource", "uid": "agentdb"},
-      "targets": [{"refId": "A", "format": "table", "rawQuery": true,
-        "rawSql": "select id, project, phase, assignee as owner, title, result_url as link, updated_at as finished from agent_task_board where status = 'done' and project in ($project) and $__timeFilter(updated_at) order by updated_at desc limit 100"}],
-      "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
-        {"matcher": {"id": "byName", "options": "id"}, "properties": [{"id": "custom.width", "value": 70}]}]},
-      "options": {"showHeader": true}
-    }
+ "uid": "projects",
+ "title": "Projects and tasks",
+ "description": "All work tracked in agent_db: what is queued, running, waiting on Jacob and finished.",
+ "tags": [
+  "projects",
+  "tasks"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 3,
+ "links": [
+  {
+   "title": "Task Desk (edit tasks)",
+   "type": "link",
+   "icon": "external link",
+   "url": "http://10.131.1.160:8787",
+   "targetBlank": true
+  }
+ ],
+ "editable": true,
+ "graphTooltip": 1,
+ "refresh": "1m",
+ "time": {
+  "from": "now-7d",
+  "to": "now"
+ },
+ "timepicker": {
+  "refresh_intervals": [
+   "30s",
+   "1m",
+   "5m",
+   "15m"
   ]
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "project",
+    "label": "Project",
+    "type": "query",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "agentdb"
+    },
+    "query": "select distinct project from agent_task_dash order by 1",
+    "refresh": 2,
+    "multi": true,
+    "includeAll": true,
+    "sort": 1,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "stat",
+   "title": "To do",
+   "description": "Ready to start, nobody is on it yet.",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select count(*) from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'todo'"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "0",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#5B8FF9",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "In progress",
+   "description": "Being worked on right now.",
+   "gridPos": {
+    "x": 4,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select count(*) from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'in progress'"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "0",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#7A828E",
+        "value": null
+       },
+       {
+        "color": "#F0994A",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Waiting on you",
+   "description": "Needs a decision or an action from Jacob now.",
+   "gridPos": {
+    "x": 8,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select count(*) from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'needs jacob'"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "0",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#7A828E",
+        "value": null
+       },
+       {
+        "color": "#A97FDB",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "On hold",
+   "description": "Waiting for an earlier task, a gate or a manual release.",
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select count(*) from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'waiting'"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "0",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#7A828E",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 5,
+   "type": "stat",
+   "title": "Completed",
+   "description": "Finished in the selected time range.",
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select count(*) from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'done' and $__timeFilter(updated_at)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "0",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56B870",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 6,
+   "type": "stat",
+   "title": "Needs attention",
+   "description": "Failed or blocked.",
+   "gridPos": {
+    "x": 20,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select count(*) from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'problem'"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "0",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#7A828E",
+        "value": null
+       },
+       {
+        "color": "#EC5F6B",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 7,
+   "type": "row",
+   "title": "Now and next",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 8,
+   "type": "table",
+   "title": "In progress",
+   "description": "What is being worked on and by whom.",
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 24,
+    "h": 6
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select id as \"#\", title as task, project, worker as \"who is on it\", started_at as started, heartbeat_at as \"last update\", case when github_ref like '%/%#%' then 'https://github.com/' || replace(github_ref, '#', '/issues/') else result_url end as link from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'in progress' order by started_at"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": false,
+      "inspect": true,
+      "wrapText": false
+     },
+     "noValue": "Nothing is being worked on right now"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "#"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 55
+       },
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open in Task Desk",
+          "targetBlank": true,
+          "url": "http://10.131.1.160:8787/task/${__value.raw}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open",
+          "url": "${__data.fields.link}",
+          "targetBlank": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "project"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "who is on it"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 220
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "started"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 140
+       },
+       {
+        "id": "unit",
+        "value": "dateTimeFromNow"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "last update"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 140
+       },
+       {
+        "id": "unit",
+        "value": "dateTimeFromNow"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "link"
+      },
+      "properties": [
+       {
+        "id": "custom.hidden",
+        "value": true
+       },
+       {
+        "id": "custom.hideFrom",
+        "value": {
+         "viz": true
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "started"
+      },
+      "properties": [
+       {
+        "id": "noValue",
+        "value": "-"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "last update"
+      },
+      "properties": [
+       {
+        "id": "noValue",
+        "value": "-"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "md",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 9,
+   "type": "table",
+   "title": "Needs your input",
+   "description": "\"now\" items are waiting on you today. \"later\" items are yours too, but something else has to finish first.",
+   "gridPos": {
+    "x": 0,
+    "y": 11,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select id as \"#\", title as \"what I need from you\", project, case when state = 'needs jacob' then 'now' else 'later' end as \"when\", case when state = 'needs jacob' then '' when cardinality(waiting_on) > 0 then 'after ' || (select string_agg('#' || w, ', ') from unnest(waiting_on) w) else 'when its phase starts' end as \"comes up\", case when github_ref like '%/%#%' then 'https://github.com/' || replace(github_ref, '#', '/issues/') else result_url end as link from agent_task_dash where project in ($project) and assignee = 'jacob' and status in ('queued', 'hold') order by (state <> 'needs jacob'), phase, id"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": false,
+      "inspect": true,
+      "wrapText": false
+     },
+     "noValue": "Nothing needs you"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "#"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 55
+       },
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open in Task Desk",
+          "targetBlank": true,
+          "url": "http://10.131.1.160:8787/task/${__value.raw}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "what I need from you"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open",
+          "url": "${__data.fields.link}",
+          "targetBlank": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "project"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 105
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "when"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 65
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "now": {
+            "color": "#A97FDB",
+            "index": 0
+           },
+           "later": {
+            "color": "#7A828E",
+            "index": 1
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "comes up"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 165
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "link"
+      },
+      "properties": [
+       {
+        "id": "custom.hidden",
+        "value": true
+       },
+       {
+        "id": "custom.hideFrom",
+        "value": {
+         "viz": true
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "md",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 10,
+   "type": "table",
+   "title": "Up next",
+   "description": "Ready to start, in the order they will be picked up.",
+   "gridPos": {
+    "x": 12,
+    "y": 11,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select id as \"#\", title as task, project, phase, assignee as owner, case when github_ref like '%/%#%' then 'https://github.com/' || replace(github_ref, '#', '/issues/') else result_url end as link from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'todo' order by priority desc, id"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": false,
+      "inspect": true,
+      "wrapText": false
+     },
+     "noValue": "The queue is empty"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "#"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 55
+       },
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open in Task Desk",
+          "targetBlank": true,
+          "url": "http://10.131.1.160:8787/task/${__value.raw}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open",
+          "url": "${__data.fields.link}",
+          "targetBlank": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "project"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 105
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "phase"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 165
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "owner"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 115
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "link"
+      },
+      "properties": [
+       {
+        "id": "custom.hidden",
+        "value": true
+       },
+       {
+        "id": "custom.hideFrom",
+        "value": {
+         "viz": true
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "phase"
+      },
+      "properties": [
+       {
+        "id": "noValue",
+        "value": "-"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "md",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 11,
+   "type": "row",
+   "title": "Progress",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 19,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 12,
+   "type": "table",
+   "title": "Projects",
+   "description": "Tasks and admin items per project. Epics, gates and cancelled tasks are left out.",
+   "gridPos": {
+    "x": 0,
+    "y": 20,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select project_name as project, count(*) filter (where state = 'done') as done, count(*) as total, round(100.0 * count(*) filter (where state = 'done') / count(*)) as progress, count(*) filter (where state = 'in progress') as \"in progress\", count(*) filter (where state = 'todo') as \"to do\", count(*) filter (where state in ('waiting', 'needs jacob')) as waiting, count(*) filter (where state = 'problem') as failed from agent_task_dash where project in ($project) and kind in ('task', 'admin') and state <> 'cancelled' group by project_name order by (count(*) filter (where state <> 'done') = 0), project_name"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": false,
+      "inspect": true,
+      "wrapText": false
+     },
+     "noValue": "Nothing here"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "progress"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "min",
+        "value": 0
+       },
+       {
+        "id": "max",
+        "value": 100
+       },
+       {
+        "id": "custom.width",
+        "value": 170
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "gauge",
+         "mode": "basic",
+         "valueDisplayMode": "text"
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#56B870"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "done"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 60
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "total"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 60
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "in progress"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 95
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "to do"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 60
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "waiting"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 75
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "failed"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 65
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "text",
+           "value": null
+          },
+          {
+           "color": "#EC5F6B",
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "md",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 13,
+   "type": "timeseries",
+   "title": "Completed per day, by who did it",
+   "description": "",
+   "gridPos": {
+    "x": 12,
+    "y": 20,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "select $__timeGroupAlias(updated_at, '1d'), worker as metric, count(*) as value from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'done' and $__timeFilter(updated_at) group by 1, 2 order by 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "min": 0,
+     "color": {
+      "mode": "palette-classic"
+     },
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 80,
+      "lineWidth": 0,
+      "barAlignment": 0,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 14,
+   "type": "row",
+   "title": "Completed",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 15,
+   "type": "table",
+   "title": "Completed in the selected time range",
+   "description": "Cost is the model cost of the task. Subscription value, not money billed; local models are $0; \"-\" means it was not measured.",
+   "gridPos": {
+    "x": 0,
+    "y": 29,
+    "w": 24,
+    "h": 10
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select updated_at as finished, id as \"#\", title as task, project, worker as \"completed by\", cost_usd as cost, result, case when github_ref like '%/%#%' then 'https://github.com/' || replace(github_ref, '#', '/issues/') else result_url end as link from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'done' and $__timeFilter(updated_at) order by updated_at desc limit 300"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": false,
+      "inspect": true,
+      "wrapText": false
+     },
+     "noValue": "Nothing finished in this time range"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "finished"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 125
+       },
+       {
+        "id": "unit",
+        "value": "dateTimeFromNow"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "#"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 55
+       },
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open in Task Desk",
+          "targetBlank": true,
+          "url": "http://10.131.1.160:8787/task/${__value.raw}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open",
+          "url": "${__data.fields.link}",
+          "targetBlank": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "project"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 115
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "completed by"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 190
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "cost"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 80
+       },
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       },
+       {
+        "id": "custom.align",
+        "value": "right"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "result"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 600
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "link"
+      },
+      "properties": [
+       {
+        "id": "custom.hidden",
+        "value": true
+       },
+       {
+        "id": "custom.hideFrom",
+        "value": {
+         "viz": true
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "cost"
+      },
+      "properties": [
+       {
+        "id": "noValue",
+        "value": "-"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "result"
+      },
+      "properties": [
+       {
+        "id": "noValue",
+        "value": "-"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "md",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 16,
+   "type": "piechart",
+   "title": "Who completed them",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 39,
+    "w": 8,
+    "h": 7
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select worker, count(*) as tasks from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'done' and $__timeFilter(updated_at) group by 1 order by 2 desc"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "color": {
+      "mode": "palette-classic"
+     },
+     "unit": "none"
+    },
+    "overrides": []
+   },
+   "options": {
+    "pieType": "donut",
+    "displayLabels": [
+     "value"
+    ],
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "values": [
+      "value"
+     ]
+    },
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/^tasks$/",
+     "values": true
+    },
+    "tooltip": {
+     "mode": "single"
+    }
+   }
+  },
+  {
+   "id": 17,
+   "type": "table",
+   "title": "Cost by project and who did it",
+   "description": "Tasks with a recorded cost. Subscription value, not money billed; local models are $0.",
+   "gridPos": {
+    "x": 8,
+    "y": 39,
+    "w": 10,
+    "h": 7
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select project, worker as \"who\", count(*) as tasks, sum(cost_usd) as cost, round(avg(cost_usd), 2) as \"per task\" from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'done' and $__timeFilter(updated_at) and cost_usd is not null group by 1, 2 order by sum(cost_usd) desc, count(*) desc"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": false,
+      "inspect": true,
+      "wrapText": false
+     },
+     "noValue": "No costs recorded in this time range"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "project"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 120
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "tasks"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 70
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "cost"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       },
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "per task"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       },
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "md",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 18,
+   "type": "stat",
+   "title": "Cost in this time range",
+   "description": "Model cost of the tasks finished in the selected time range. On the Claude subscription this is the value used, not money billed. Local models count as $0.",
+   "gridPos": {
+    "x": 18,
+    "y": 39,
+    "w": 6,
+    "h": 4
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select coalesce(sum(cost_usd), 0) from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'done' and $__timeFilter(updated_at)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "0",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#A97FDB",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 19,
+   "type": "stat",
+   "title": "Completed, all time",
+   "description": "",
+   "gridPos": {
+    "x": 18,
+    "y": 43,
+    "w": 6,
+    "h": 3
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select count(*) from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'done'"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "0",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56B870",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 20,
+   "type": "row",
+   "title": "Waiting, failed and history",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 46,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 21,
+   "type": "table",
+   "title": "On hold",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 47,
+    "w": 12,
+    "h": 9
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select id as \"#\", title as task, project, phase, case when cardinality(waiting_on) > 0 then 'after ' || (select string_agg('#' || w, ', ') from unnest(waiting_on) w) when kind = 'gate' then 'gate not passed yet' when hold_reason = 'deps' then 'earlier tasks' else 'released by hand' end as \"waiting for\", case when github_ref like '%/%#%' then 'https://github.com/' || replace(github_ref, '#', '/issues/') else result_url end as link from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'waiting' and assignee <> 'jacob' order by project_name, phase, id"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": false,
+      "inspect": true,
+      "wrapText": false
+     },
+     "noValue": "Nothing is on hold"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "#"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 55
+       },
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open in Task Desk",
+          "targetBlank": true,
+          "url": "http://10.131.1.160:8787/task/${__value.raw}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open",
+          "url": "${__data.fields.link}",
+          "targetBlank": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "project"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 105
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "phase"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 110
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "waiting for"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 160
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "link"
+      },
+      "properties": [
+       {
+        "id": "custom.hidden",
+        "value": true
+       },
+       {
+        "id": "custom.hideFrom",
+        "value": {
+         "viz": true
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "phase"
+      },
+      "properties": [
+       {
+        "id": "noValue",
+        "value": "-"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "md",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 22,
+   "type": "table",
+   "title": "Failed or blocked",
+   "description": "Tasks that stopped without finishing. Retry, finish by hand or cancel them.",
+   "gridPos": {
+    "x": 12,
+    "y": 47,
+    "w": 12,
+    "h": 9
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select id as \"#\", title as task, project, status, worker as who, updated_at as \"since\", left(coalesce(error, result, ''), 160) as \"what happened\", case when github_ref like '%/%#%' then 'https://github.com/' || replace(github_ref, '#', '/issues/') else result_url end as link from agent_task_dash where project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody' and state = 'problem' order by updated_at desc"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": false,
+      "inspect": true,
+      "wrapText": false
+     },
+     "noValue": "Nothing failed"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "#"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 55
+       },
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open in Task Desk",
+          "targetBlank": true,
+          "url": "http://10.131.1.160:8787/task/${__value.raw}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open",
+          "url": "${__data.fields.link}",
+          "targetBlank": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "project"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 105
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "status"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 75
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "failed": {
+            "color": "#EC5F6B",
+            "index": 0
+           },
+           "blocked": {
+            "color": "#F0994A",
+            "index": 1
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "who"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 190
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "since"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 115
+       },
+       {
+        "id": "unit",
+        "value": "dateTimeFromNow"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "what happened"
+      },
+      "properties": [
+       {
+        "id": "custom.hidden",
+        "value": true
+       },
+       {
+        "id": "custom.hideFrom",
+        "value": {
+         "viz": true
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "link"
+      },
+      "properties": [
+       {
+        "id": "custom.hidden",
+        "value": true
+       },
+       {
+        "id": "custom.hideFrom",
+        "value": {
+         "viz": true
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "md",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 23,
+   "type": "table",
+   "title": "Recent activity",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 56,
+    "w": 24,
+    "h": 9
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "agentdb"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "select at as \"when\", kind as event, '#' || task_id || ' ' || title as task, task_id, actor as by, left(coalesce(detail, ''), 140) as detail from agent_task_activity where project in ($project) and $__timeFilter(at) order by at desc limit 200"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": false,
+      "inspect": true,
+      "wrapText": false
+     },
+     "noValue": "No activity in this time range"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "when"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 120
+       },
+       {
+        "id": "unit",
+        "value": "dateTimeFromNow"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "event"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 85
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "done": {
+            "color": "#56B870",
+            "index": 0
+           },
+           "created": {
+            "color": "#5B8FF9",
+            "index": 1
+           },
+           "started": {
+            "color": "#F0994A",
+            "index": 2
+           },
+           "claimed": {
+            "color": "#F0994A",
+            "index": 3
+           },
+           "running": {
+            "color": "#F0994A",
+            "index": 4
+           },
+           "failed": {
+            "color": "#EC5F6B",
+            "index": 5
+           },
+           "blocked": {
+            "color": "#EC5F6B",
+            "index": 6
+           },
+           "crashed": {
+            "color": "#EC5F6B",
+            "index": 7
+           },
+           "cancelled": {
+            "color": "#7A828E",
+            "index": 8
+           },
+           "held": {
+            "color": "#7A828E",
+            "index": 9
+           },
+           "released": {
+            "color": "#5B8FF9",
+            "index": 10
+           },
+           "requeued": {
+            "color": "#F0994A",
+            "index": 11
+           },
+           "retry": {
+            "color": "#F0994A",
+            "index": 12
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 560
+       },
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open in Task Desk",
+          "targetBlank": true,
+          "url": "http://10.131.1.160:8787/task/${__data.fields.task_id}"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task_id"
+      },
+      "properties": [
+       {
+        "id": "custom.hidden",
+        "value": true
+       },
+       {
+        "id": "custom.hideFrom",
+        "value": {
+         "viz": true
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "by"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 110
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "md",
+    "footer": {
+     "show": false
+    }
+   }
+  }
+ ]
 }
