@@ -67,8 +67,15 @@ def hidden(name):
 
 
 def linked(name):
-    """The cell opens the row's `link` (GitHub issue or result) in a new tab."""
-    return col(name, prop("links", [{"title": "Open", "url": "${__data.fields.link}", "targetBlank": True}]))
+    """The title cell opens the task in Task Desk in a new tab (same target as its number)."""
+    return col(name, prop("links", [{"title": "Open in Task Desk", "targetBlank": True,
+                                     "url": TASKDESK + '/task/${__data.fields["#"]}'}]))
+
+
+def result_link(name, w):
+    """The result cell opens the row's `link` (the PR or result page) in a new tab."""
+    return col(name, width(w), prop("links", [{"title": "Open the PR or result", "url": "${__data.fields.link}",
+                                               "targetBlank": True}]))
 
 
 def task_id(name="#", w=55):
@@ -200,7 +207,7 @@ panels = [
           [ago("finished", 125), task_id(), linked("task"), col("project", width(115)),
            col("completed by", width(190)),
            col("cost", width(80), prop("unit", "currencyUSD"), prop("decimals", 2), prop("custom.align", "right")),
-           col("result", width(600)), hidden("link")] + blank("cost", "result"),
+           result_link("result", 600), hidden("link")] + blank("cost", "result"),
           "Cost is the model cost of the task. Subscription value, not money billed; local models are $0; "
           "\"-\" means it was not measured.", empty="Nothing finished in this time range"),
     panel("piechart", "Who completed them", 0, 39, 8, 7,
@@ -274,7 +281,7 @@ dashboard = {
     "tags": ["projects", "tasks"],
     "timezone": "browser",
     "schemaVersion": 39,
-    "version": 3,
+    "version": 4,
     "links": [{"title": "Task Desk (edit tasks)", "type": "link", "icon": "external link",
                "url": TASKDESK, "targetBlank": True}],
     "editable": True,

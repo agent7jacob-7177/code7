@@ -8,7 +8,7 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 3,
+ "version": 4,
  "links": [
   {
    "title": "Task Desk (edit tasks)",
@@ -489,9 +489,9 @@
         "id": "links",
         "value": [
          {
-          "title": "Open",
-          "url": "${__data.fields.link}",
-          "targetBlank": true
+          "title": "Open in Task Desk",
+          "targetBlank": true,
+          "url": "http://10.131.1.160:8787/task/${__data.fields[\"#\"]}"
          }
         ]
        }
@@ -671,9 +671,9 @@
         "id": "links",
         "value": [
          {
-          "title": "Open",
-          "url": "${__data.fields.link}",
-          "targetBlank": true
+          "title": "Open in Task Desk",
+          "targetBlank": true,
+          "url": "http://10.131.1.160:8787/task/${__data.fields[\"#\"]}"
          }
         ]
        }
@@ -833,9 +833,9 @@
         "id": "links",
         "value": [
          {
-          "title": "Open",
-          "url": "${__data.fields.link}",
-          "targetBlank": true
+          "title": "Open in Task Desk",
+          "targetBlank": true,
+          "url": "http://10.131.1.160:8787/task/${__data.fields[\"#\"]}"
          }
         ]
        }
@@ -1258,9 +1258,9 @@
         "id": "links",
         "value": [
          {
-          "title": "Open",
-          "url": "${__data.fields.link}",
-          "targetBlank": true
+          "title": "Open in Task Desk",
+          "targetBlank": true,
+          "url": "http://10.131.1.160:8787/task/${__data.fields[\"#\"]}"
          }
         ]
        }
@@ -1323,6 +1323,16 @@
        {
         "id": "custom.width",
         "value": 600
+       },
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Open the PR or result",
+          "url": "${__data.fields.link}",
+          "targetBlank": true
+         }
+        ]
        }
       ]
      },
@@ -1737,9 +1747,9 @@
         "id": "links",
         "value": [
          {
-          "title": "Open",
-          "url": "${__data.fields.link}",
-          "targetBlank": true
+          "title": "Open in Task Desk",
+          "targetBlank": true,
+          "url": "http://10.131.1.160:8787/task/${__data.fields[\"#\"]}"
          }
         ]
        }
@@ -1887,9 +1897,9 @@
         "id": "links",
         "value": [
          {
-          "title": "Open",
-          "url": "${__data.fields.link}",
-          "targetBlank": true
+          "title": "Open in Task Desk",
+          "targetBlank": true,
+          "url": "http://10.131.1.160:8787/task/${__data.fields[\"#\"]}"
          }
         ]
        }
