@@ -280,9 +280,13 @@ QUOTA_H = 6  # height of the quota band inserted under the tiles
 
 
 def prom(kind, title, x, y, w, h, expr, description="", legend="", **extra):
+    # Gauges and stats read the latest value with an instant query: a range query on a narrow panel
+    # gets a step of an hour or more, and on a series younger than one step it returns no points.
+    instant = kind != "timeseries"
     p = {"id": next(_ids), "type": kind, "title": title, "description": description,
          "gridPos": {"x": x, "y": y, "w": w, "h": h}, "datasource": PROM,
-         "targets": [{"refId": "A", "expr": expr, "legendFormat": legend, "datasource": PROM}]}
+         "targets": [{"refId": "A", "expr": expr, "legendFormat": legend, "datasource": PROM,
+                      "instant": instant, "range": not instant}]}
     p.update(extra)
     return p
 
@@ -336,7 +340,7 @@ dashboard = {
     "tags": ["projects", "tasks"],
     "timezone": "browser",
     "schemaVersion": 39,
-    "version": 5,
+    "version": 6,
     "links": [{"title": "Task Desk (edit tasks)", "type": "link", "icon": "external link",
                "url": TASKDESK, "targetBlank": True}],
     "editable": True,
