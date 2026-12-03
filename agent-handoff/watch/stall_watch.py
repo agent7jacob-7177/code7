@@ -44,9 +44,7 @@ SCHEMA = os.environ.get("AGENT_TASK_SCHEMA", "public")
 CHAT_TABLE = os.environ.get("STALL_WATCH_CHAT_TABLE", "public.chat_messages")
 
 QUERY = """
-with last_ev as (
-  select task_id, max(at) as at from agent_task_events group by task_id
-), work_ev as (
+with work_ev as (
   select task_id, max(at) as at from agent_task_events
   where kind in ('claimed','running') group by task_id
 ), busy as (
@@ -56,6 +54,9 @@ with last_ev as (
          count(*) filter (where t.status in ('done','cancelled')) as finished,
          max(t.updated_at) as last_finished
   from agent_task_deps d join agent_tasks t on t.id = d.depends_on group by d.task_id
+), last_ev as (
+  select task_id, max(at) as at from agent_task_events
+  where kind not like 'comment%' group by task_id
 )
 select json_agg(x order by x.id) from (
   select t.id, t.assignee, t.project, t.status, left(t.title, 90) as title,
