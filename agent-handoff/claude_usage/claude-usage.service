@@ -1,0 +1,6 @@
+[Unit]
+Description=Claude Max quota usage -> node textfile (task 353)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.hermes/scripts/claude_usage_exporter.py

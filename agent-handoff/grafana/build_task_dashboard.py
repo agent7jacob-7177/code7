@@ -274,6 +274,61 @@ panels = [
            hidden("task_id"), col("by", width(110))], empty="No activity in this time range"),
 ]
 
+# ---- Claude Max quota (task 353): Prometheus, fed by ~/.hermes/scripts/claude_usage_exporter.py on agent07
+PROM = {"type": "prometheus", "uid": "admzqz4mp8v0ga"}
+QUOTA_H = 6  # height of the quota band inserted under the tiles
+
+
+def prom(kind, title, x, y, w, h, expr, description="", legend="", **extra):
+    p = {"id": next(_ids), "type": kind, "title": title, "description": description,
+         "gridPos": {"x": x, "y": y, "w": w, "h": h}, "datasource": PROM,
+         "targets": [{"refId": "A", "expr": expr, "legendFormat": legend, "datasource": PROM}]}
+    p.update(extra)
+    return p
+
+
+def quota_gauge(title, x, window, description):
+    return prom("gauge", title, x, 5, 4, 5, f'claude_max_utilization_percent{{window="{window}"}}', description,
+                fieldConfig={"defaults": {"unit": "percent", "min": 0, "max": 100, "decimals": 0,
+                                          "noValue": "no data (lookup failing)",
+                                          "color": {"mode": "thresholds"},
+                                          "thresholds": {"mode": "absolute", "steps": [
+                                              {"color": GREEN, "value": None}, {"color": ORANGE, "value": 70},
+                                              {"color": RED, "value": 90}]}}, "overrides": []},
+                options={"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
+                         "showThresholdMarkers": True, "showThresholdLabels": False})
+
+
+def resets_in(title, x, window):
+    return prom("stat", title, x, 5, 4, 5,
+                f'claude_max_resets_at_seconds{{window="{window}"}} - time()', "Time until this window starts over.",
+                fieldConfig={"defaults": {"unit": "dtdurations", "decimals": 0, "noValue": "-",
+                                          "color": {"mode": "fixed", "fixedColor": BLUE}}, "overrides": []},
+                options={"colorMode": "value", "graphMode": "none", "justifyMode": "center", "textMode": "value",
+                         "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False}})
+
+
+QUOTA_NOTE = ("Share of the Claude Max subscription used (Claude Code on agent07 and agent7, and Hermes on the "
+              "subscription). Read every 5 minutes from the endpoint behind Claude Code's /usage screen, which "
+              "Anthropic does not document, so it may change. 100% means work pauses until the reset.")
+quota_panels = [
+    row("Claude Max quota", 4),
+    quota_gauge("5-hour window used", 0, "5h", QUOTA_NOTE),
+    resets_in("5-hour resets in", 4, "5h"),
+    quota_gauge("Weekly window used", 8, "7d", QUOTA_NOTE),
+    resets_in("Weekly resets in", 12, "7d"),
+    prom("timeseries", "Quota used over time", 16, 5, 8, 5, "claude_max_utilization_percent", QUOTA_NOTE,
+         legend="{{window}}",
+         fieldConfig={"defaults": {"unit": "percent", "min": 0, "max": 100,
+                                   "custom": {"lineWidth": 2, "fillOpacity": 10, "spanNulls": False}},
+                      "overrides": []},
+         options={"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}),
+]
+for p_ in panels:
+    if p_["gridPos"]["y"] >= 4:
+        p_["gridPos"]["y"] += QUOTA_H
+panels = panels[:6] + quota_panels + panels[6:]
+
 dashboard = {
     "uid": "projects",
     "title": "Projects and tasks",
@@ -281,7 +336,7 @@ dashboard = {
     "tags": ["projects", "tasks"],
     "timezone": "browser",
     "schemaVersion": 39,
-    "version": 4,
+    "version": 5,
     "links": [{"title": "Task Desk (edit tasks)", "type": "link", "icon": "external link",
                "url": TASKDESK, "targetBlank": True}],
     "editable": True,
