@@ -35,7 +35,7 @@ def inline_service(dsn):
 
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 SQL_FILES = ("001_tasks.sql", "002_functions.sql", "004_projects.sql", "005_project_functions.sql",
-             "006_dashboard.sql", "007_ui_functions.sql")
+             "006_dashboard.sql", "007_ui_functions.sql", "008_notes.sql")
 SCHEMA = f"agent_tasks_test_{os.getpid()}"
 DSN = os.environ.get("PG_TEST_DSN", "service=agent_db")
 
@@ -79,7 +79,8 @@ def connect(schema):
 @pytest.fixture
 def db(connect):
     conn = connect()
-    conn.execute("TRUNCATE agent_task_deps, agent_task_events, agent_tasks, agent_projects CASCADE")
+    conn.execute("TRUNCATE agent_task_deps, agent_task_events, agent_tasks, agent_projects, "
+                 "agent_notes, agent_project_events CASCADE")
     return conn
 
 
