@@ -1,0 +1,260 @@
+#!/usr/bin/python3
+"""agent-task: CLI for the agent task queue (T2).
+
+Environment:
+    PG_DSN          PostgreSQL DSN string (default: service=agent_db from
+                    ~/.pg_service.conf, Patroni-primary aware). Password from ~/.pgpass.
+    AGENT_TASK_SCHEMA  Schema name for search_path (default: public).
+    AGENT_TASK_ME   Default created_by / watcher identity (default: agent07).
+"""
+
+import argparse
+import os
+import sys
+import getpass
+import pwd
+import subprocess
+from datetime import datetime, timezone
+
+import psycopg
+from psycopg.rows import dict_row
+
+
+def inline_service(dsn):
+    """Expand ``service=NAME`` from ~/.pg_service.conf into explicit parameters.
+
+    psycopg only fails over across hosts it can see itself: with a host list
+    hidden inside a libpq service file it keeps retrying the first host. Since
+    agent_db is a Patroni cluster, inline the service before connecting.
+    """
+    import configparser
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+    params = conninfo_to_dict(dsn)
+    name = params.pop("service", None)
+    if not name:
+        return dsn
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.read([os.environ.get("PGSERVICEFILE", os.path.expanduser("~/.pg_service.conf"))])
+    if not parser.has_section(name):
+        return dsn
+    merged = dict(parser[name])
+    merged.update(params)
+    return make_conninfo("", **merged)
+
+# ── connection helpers ────────────────────────────────────────────────
+
+DEFAULT_DSN = "service=agent_db"
+DEFAULT_SCHEMA = "public"
+DEFAULT_ME = "agent07"
+
+
+def _get_db_user():
+    """Return the OS user name (used as actor fallback)."""
+    try:
+        return pwd.getpwuid(os.getuid()).pw_name
+    except Exception:
+        return getpass.getuser()
+
+
+def _connect(schema=None, dsn=None):
+    """Return an autocommit connection with the right search_path."""
+    dsn = dsn or os.environ.get("PG_DSN", os.environ.get("PG_TEST_DSN", DEFAULT_DSN))
+    schema = schema or os.environ.get("AGENT_TASK_SCHEMA", DEFAULT_SCHEMA)
+    conn = psycopg.connect(inline_service(dsn), autocommit=True, row_factory=dict_row, connect_timeout=10)
+    conn.execute(f'SET search_path TO "{schema}"')
+    return conn
+
+
+# ── subcommands ───────────────────────────────────────────────────────
+
+def cmd_add(args):
+    """task_enqueue wrapper."""
+    brief = args.brief_file.read() if args.brief_file else ""
+    conn = _connect()
+    try:
+        cur = conn.execute(
+            "SELECT task_enqueue(%s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                os.environ.get("AGENT_TASK_ME", DEFAULT_ME),  # created_by = me
+                args.to,  # assignee
+                args.title,
+                brief,
+                args.workdir,
+                args.ref,
+                args.priority,
+                args.max_attempts,
+            ),
+        )
+        task_id = cur.fetchone()["task_enqueue"]
+        print(task_id)
+    finally:
+        conn.close()
+
+
+def cmd_list(args):
+    """Print queued (or all) tasks."""
+    conn = _connect()
+    try:
+        if args.all:
+            cur = conn.execute(
+                "SELECT id, assignee, status, attempt, max_attempts, "
+                "created_at, title FROM agent_tasks ORDER BY id"
+            )
+        else:
+            cur = conn.execute(
+                "SELECT id, assignee, status, attempt, max_attempts, "
+                "created_at, title FROM agent_tasks "
+                "WHERE status NOT IN ('done','cancelled') ORDER BY id"
+            )
+        rows = cur.fetchall()
+        if not rows:
+            print("(none)")
+            return
+        # Header
+        print(f"{'ID':<6} {'Assignee':<10} {'Status':<10} {'Attempt':<8} {'Max':<4} {'Age':<12} Title")
+        now = datetime.now(timezone.utc)
+        for r in rows:
+            age = now - r["created_at"]
+            age_str = f"{int(age.total_seconds()) // 60}m" if age.total_seconds() < 3600 else f"{int(age.total_seconds()) // 3600}h"
+            print(
+                f"{r['id']:<6} {r['assignee']:<10} {r['status']:<10} "
+                f"{r['attempt']}/{r['max_attempts']:<4} {age_str:<12} {r['title']}"
+            )
+    finally:
+        conn.close()
+
+
+def cmd_show(args):
+    """Print a single task row + its events."""
+    conn = _connect()
+    try:
+        row = conn.execute(
+            "SELECT * FROM agent_tasks WHERE id = %s", (args.id,)
+        ).fetchone()
+        if not row:
+            print(f"Task {args.id} not found", file=sys.stderr)
+            sys.exit(1)
+        print("=== Task ===")
+        for k, v in row.items():
+            if v is not None:
+                print(f"  {k}: {v}")
+        events = conn.execute(
+            "SELECT id, actor, kind, detail, at FROM agent_task_events "
+            "WHERE task_id = %s ORDER BY at",
+            (args.id,),
+        ).fetchall()
+        if events:
+            print("\n=== Events ===")
+            for e in events:
+                print(f"  [{e['at']}] {e['actor']} {e['kind']}: {e['detail']}")
+        else:
+            print("\n=== No events ===")
+    finally:
+        conn.close()
+
+
+def cmd_cancel(args):
+    """task_cancel wrapper."""
+    actor = os.environ.get("USER", _get_db_user())
+    conn = _connect()
+    try:
+        ok = conn.execute(
+            "SELECT task_cancel(%s::bigint, %s)", (args.id, actor)
+        ).fetchone()["task_cancel"]
+        print(f"cancelled" if ok else f"not cancelled (task not in cancel-able state)")
+    finally:
+        conn.close()
+
+
+def cmd_retry(args):
+    """task_retry wrapper."""
+    actor = os.environ.get("USER", _get_db_user())
+    conn = _connect()
+    try:
+        ok = conn.execute(
+            "SELECT task_retry(%s::bigint, %s, %s)",
+            (args.id, actor, args.note),
+        ).fetchone()["task_retry"]
+        print(f"retried" if ok else f"not retried (task not in blocked/failed state)")
+    finally:
+        conn.close()
+
+
+def cmd_events(args):
+    """Print unseen events for created_by=$AGENT_TASK_ME, mark seen."""
+    me = os.environ.get("AGENT_TASK_ME", DEFAULT_ME)
+    conn = _connect()
+    try:
+        cur = conn.execute(
+            "SELECT e.id, e.task_id, e.actor, e.kind, e.detail, e.at, "
+            "t.title FROM agent_task_events e "
+            "JOIN agent_tasks t ON t.id = e.task_id "
+            "WHERE e.seen_by_creator = false AND t.created_by = %s "
+            "ORDER BY e.at",
+            (me,),
+        )
+        rows = cur.fetchall()
+        if rows:
+            for r in rows:
+                print(f"[{r['at']}] {r['actor']} {r['kind']}: {r['detail']}")
+            # Mark them seen
+            conn.execute(
+                "UPDATE agent_task_events SET seen_by_creator = true "
+                "WHERE id IN (" + ",".join(str(r["id"]) for r in rows) + ")"
+            )
+            print(f"\n({len(rows)} event(s) marked seen)")
+        else:
+            print("(no unseen events)")
+    finally:
+        conn.close()
+
+
+# ── CLI wiring ────────────────────────────────────────────────────────
+
+def main():
+    parser = argparse.ArgumentParser(prog="agent-task", description="Agent task queue CLI")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    # add
+    p_add = sub.add_parser("add", help="Enqueue a new task")
+    p_add.add_argument("--to", required=True, help="Assignee (and created_by)")
+    p_add.add_argument("--title", required=True)
+    p_add.add_argument("--brief-file", type=argparse.FileType("r"), default=None)
+    p_add.add_argument("--workdir", default=None)
+    p_add.add_argument("--ref", default=None)
+    p_add.add_argument("--priority", type=int, default=0)
+    p_add.add_argument("--max-attempts", type=int, default=2)
+    p_add.set_defaults(func=cmd_add)
+
+    # list
+    p_list = sub.add_parser("list", help="List tasks")
+    p_list.add_argument("--all", action="store_true", help="Include done/cancelled")
+    p_list.set_defaults(func=cmd_list)
+
+    # show
+    p_show = sub.add_parser("show", help="Show a task")
+    p_show.add_argument("id", type=int)
+    p_show.set_defaults(func=cmd_show)
+
+    # cancel
+    p_cancel = sub.add_parser("cancel", help="Cancel a task")
+    p_cancel.add_argument("id", type=int)
+    p_cancel.set_defaults(func=cmd_cancel)
+
+    # retry
+    p_retry = sub.add_parser("retry", help="Retry a blocked/failed task")
+    p_retry.add_argument("id", type=int)
+    p_retry.add_argument("--note", default="")
+    p_retry.set_defaults(func=cmd_retry)
+
+    # events
+    p_events = sub.add_parser("events", help="Show unseen events")
+    p_events.add_argument("--unseen", action="store_true", help="Show unseen events (default)")
+    p_events.set_defaults(func=cmd_events)
+
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

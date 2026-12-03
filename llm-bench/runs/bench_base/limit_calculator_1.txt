@@ -1,0 +1,204 @@
+parse_factor`.
+    Sees `-`. Consumes.
+    Calls `parse_factor`.
+    Sees `1`. Returns 1.
+    Returns -1.
+    `parse_expression` returns -1.
+    Expects `)`. Consumes `)`.
+    Returns -1.
+    `parse_term` returns -1.
+    Sees `*`. Consumes.
+    Calls `parse_factor`.
+    Sees `2`. Returns 2.
+    Computes -2.
+    Correct.
+
+    **Wait, `1 * (-2)`**
+    Tokens: `1`, `*`, `(`, `-`, `2`, `)`.
+    `parse_term` parses `1`.
+    Sees `*`. Consumes.
+    Calls `parse_factor`.
+    Sees `(`. Consumes.
+    Calls `parse_expression`.
+    Calls `parse_term` -> `parse_factor`.
+    Sees `-`. Consumes.
+    Calls `parse_factor`.
+    Sees `2`. Returns 2.
+    Returns -2.
+    `parse_expression` returns -2.
+    Expects `)`. Consumes `)`.
+    Returns -2.
+    Computes `1 * -2 = -2`.
+    Correct.
+
+    **Wait, `(-1-2)`**
+    Tokens: `(`, `-`, `1`, `-`, `2`, `)`.
+    `parse_factor` sees `(`. Consumes.
+    Calls `parse_expression`.
+    Calls `parse_term` -> `parse_factor`.
+    Sees `-`. Consumes.
+    Calls `parse_factor`.
+    Sees `1`. Returns 1.
+    Returns -1.
+    `parse_term` returns -1.
+    Sees `-`. Consumes.
+    Calls `parse_term` -> `parse_factor`.
+    Sees `2`. Returns 2.
+    Computes `-1 - 2 = -3`.
+    `parse_expression` returns -3.
+    Expects `)`. Consumes `)`.
+    Returns -3.
+    Correct.
+
+    **Wait, `-(1+2)`**
+    Tokens: `-`, `(`, `1`, `+`, `2`, `)`.
+    `parse_factor` sees `-`. Consumes.
+    Calls `parse_factor`.
+    Sees `(`. Consumes.
+    Calls `parse_expression`.
+    Parses `1+2`. Returns 3.
+    Expects `)`. Consumes `)`.
+    Returns 3.
+    Outer `parse_factor` returns -3.
+    Correct.
+
+    **Wait, `-(-1)`**
+    Tokens: `-`, `-`, `(`, `-`, `1`, `)`.
+    1. `parse_factor` sees `-`. Consumes.
+    2. Calls `parse_factor`.
+    3. Sees `-`. Consumes.
+    4. Calls `parse_factor`.
+    5. Sees `(`. Consumes.
+    6. Calls `parse_expression`.
+    7. Calls `parse_term` -> `parse_factor`.
+    8. Sees `-`. Consumes.
+    9. Calls `parse_factor`.
+    10. Sees `1`. Returns 1.
+    11. Returns -1.
+    12. `parse_expression` returns -1.
+    13. Expects `)`. Consumes `)`.
+    14. Returns -1.
+    15. Step 4 returns -(-1) = 1.
+    16. Step 2 returns -(1) = -1.
+    Wait.
+    Input `-(-1)`.
+    Math: `-(-1)` = 1.
+    My trace result: -1.
+    ERROR.
+
+    Let's re-trace `-(-1)`.
+    Tokens: `-`, `-`, `(`, `-`, `1`, `)`.
+    1. `evaluate` calls `parse_expression`.
+    2. `parse_expression` calls `parse_term`.
+    3. `parse_term` calls `parse_factor`.
+    4. `parse_factor` sees `-` (first token).
+    5. Consumes `-`.
+    6. Calls `parse_factor` (recursive).
+    7. `parse_factor` sees `-` (second token).
+    8. Consumes `-`.
+    9. Calls `parse_factor` (recursive).
+    10. `parse_factor` sees `(`.
+    11. Consumes `(`.
+    12. Calls `parse_expression` (inner).
+    13. `parse_expression` calls `parse_term`.
+    14. `parse_term` calls `parse_factor`.
+    15. `parse_factor` sees `-` (third token).
+    16. Consumes `-`.
+    17. Calls `parse_factor`.
+    18. `parse_factor` sees `1`.
+    19. Consumes `1`. Returns 1.
+    20. Step 17 returns -1.
+    21. `parse_term` returns -1.
+    22. `parse_expression` (inner) returns -1.
+    23. Expects `)`. Consumes `)`.
+    24. Returns -1.
+    25. Step 9 returns -1.
+    26. Step 7 returns -(-1) = 1.
+    27. Step 4 returns -(1) = -1.
+    Wait.
+    Input: `-(-1)`.
+    Tokens: `-`, `-`, `(`, `-`, `1`, `)`.
+    Wait, `(-1)` is `( - 1 )`.
+    Tokens for `(-1)`: `(`, `-`, `1`, `)`.
+    Tokens for `-(-1)`: `-`, `(`, `-`, `1`, `)`.
+    Ah, I added an extra `-` in my manual token list in the trace.
+    Input `-(-1)` -> Tokens: `-`, `(`, `-`, `1`, `)`.
+    Let's re-trace with correct tokens.
+    1. `parse_factor` sees `-` (first).
+    2. Consumes `-`.
+    3. Calls `parse_factor`.
+    4. Sees `(`.
+    5. Consumes `(`.
+    6. Calls `parse_expression`.
+    7. Calls `parse_term` -> `parse_factor`.
+    8. Sees `-` (second).
+    9. Consumes `-`.
+    10. Calls `parse_factor`.
+    11. Sees `1`. Returns 1.
+    12. Returns -1.
+    13. `parse_expression` returns -1.
+    14. Expects `)`. Consumes `)`.
+    15. Returns -1.
+    16. Step 3 returns -(-1) = 1.
+    Result 1.
+    Correct.
+
+    **Wait, checking `parse_factor` logic for `-` again.**
+    `elif tok == '-':`
+    `consume()`
+    `return -parse_factor()`
+    This implies `parse_factor` returns a number (or value).
+    If `parse_factor` returns -1 (from parens), then `-(-1)` is 1.
+    Yes.
+
+    **Wait, checking `parse_factor` logic for `(` again.**
+    `if tok == '(':`
+    `consume()`
+    `val = parse_expression()`
+    `consume()` (expect `)`)
+    `return val`
+    If `parse_expression` returns -1.
+    Then `parse_factor` returns -1.
+    Then the caller (the unary minus logic) returns -(-1) = 1.
+    Yes.
+
+    **Wait, checking `parse_term` logic.**
+    `left = parse_factor()`
+    `while ...`
+    If `parse_factor` returns 1 (from `-(-1)` logic? No, `parse_factor` is called inside `parse_term`).
+    Wait, `parse_term` calls `parse_factor`.
+    If `parse_factor` returns -1.
+    `left` = -1.
+    If next token is `*`, it multiplies.
+    Correct.
+
+    **Wait, one edge case: `1 - (-2)`**
+    Tokens: `1`, `-`, `(`, `-`, `2`, `)`.
+    1. `parse_expression` parses `1`.
+    2. Sees `-`. Consumes.
+    3. Calls `parse_term` -> `parse_factor`.
+    4. Sees `(`. Consumes.
+    5. Calls `parse_expression`.
+    6. Calls `parse_term` -> `parse_factor`.
+    7. Sees `-`. Consumes.
+    8. Calls `parse_factor`.
+    9. Sees `2`. Returns 2.
+    10. Returns -2.
+    11. `parse_expression` returns -2.
+    12. Expects `)`. Consumes `)`.
+    13. Returns -2.
+    14. `parse_term` returns -2.
+    15. `parse_expression` computes `1 - (-2) = 3`.
+    Correct.
+
+    **Wait, checking `1 - - 2` again.**
+    Tokens: `1`, `-`, `-`, `2`.
+    1. `parse_expression` parses `1`.
+    2. Sees `-`. Consumes.
+    3. Calls `parse_term` -> `parse_factor`.
+    4. Sees `-`. Consumes.
+    5. Calls `parse_factor`.
+    6. Sees `2`. Returns 2.
+    7. Returns -2.
+    8. `parse_term` returns -2.
+    9. `parse_expression` computes `

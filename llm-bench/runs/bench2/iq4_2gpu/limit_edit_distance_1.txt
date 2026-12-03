@@ -1,0 +1,228 @@
+.
+If passed int, `len()` works, but iteration fails?
+`for i in range(1, len_a + 1)` works.
+`a[i-1]` works for strings and lists.
+But type hint guarantees `str`.
+
+I'm ready.
+
+```python
+def edit_distance(a: str, b: str) -> int:
+    len_a, len_b = len(a), len(b)
+    
+    # Optimization: Ensure b is the shorter string to minimize space usage
+    if len_a < len_b:
+        a, b = b, a
+        len_a, len_b = len_b, len_a
+        
+    # dp[j] will store the edit distance between a[:i] and b[:j]
+    # Initialize for i=0 (empty string a), distance is j
+    dp = list(range(len_b + 1))
+    
+    for i in range(1, len_a + 1):
+        # prev stores dp[i-1][j-1]
+        # Initially, for j=1, dp[i-1][0] is i-1
+        prev = i - 1
+        dp[0] = i  # dp[i][0] is i
+        
+        char_a = a[i-1]
+        
+        for j in range(1, len_b + 1):
+            temp = dp[j] # This is dp[i-1][j]
+            
+            if char_a == b[j-1]:
+                dp[j] = prev
+            else:
+                # dp[j] = 1 + min(delete, insert, substitute)
+                # delete: dp[i-1][j] -> temp
+                # insert: dp[i][j-1] -> dp[j-1] (already updated in this row)
+                # substitute: dp[i-1][j-1] -> prev
+                
+                # Manual min for speed
+                v1 = temp
+                v2 = dp[j-1]
+                if v2 < v1:
+                    v1 = v2
+                v3 = prev
+                if v3 < v1:
+                    v1 = v3
+                
+                dp[j] = 1 + v1
+            
+            prev = temp
+
+    return dp[len_b]
+```
+I'll condense comments slightly.
+
+```python
+def edit_distance(a: str, b: str) -> int:
+    len_a, len_b = len(a), len(b)
+    
+    if len_a < len_b:
+        a, b = b, a
+        len_a, len_b = len_b, len_a
+        
+    dp = list(range(len_b + 1))
+    
+    for i in range(1, len_a + 1):
+        prev = i - 1
+        dp[0] = i
+        char_a = a[i-1]
+        
+        for j in range(1, len_b + 1):
+            temp = dp[j]
+            if char_a == b[j-1]:
+                dp[j] = prev
+            else:
+                # min(temp, dp[j-1], prev)
+                v1 = temp
+                v2 = dp[j-1]
+                if v2 < v1: v1 = v2
+                v3 = prev
+                if v3 < v1: v1 = v3
+                dp[j] = 1 + v1
+            prev = temp
+
+    return dp[len_b]
+```
+This is concise and efficient.
+
+One detail: `if v2 < v1: v1 = v2`
+Is this faster than `v1 = min(v1, v2)`?
+Yes, avoids function call.
+Is `v3 = prev` needed?
+Yes.
+Code looks good.
+
+Double check: `dp` array initialization.
+`list(range(len_b + 1))` creates `[0, 1, 2, ...]`.
+Correct.
+
+Double check: `prev` initialization.
+`prev = i - 1`.
+For `i=1`, `prev = 0`.
+`dp[0]` set to 1.
+Inner loop `j=1`.
+`temp = dp[1]` (which is 1).
+If match: `dp[1] = prev` (0).
+If mismatch: `min(1, dp[0]=1, prev=0)` -> 0. `dp[1] = 1`.
+Wait.
+If mismatch, distance should be 1.
+`min(1, 1, 0)` is 0. `1+0 = 1`.
+Wait. `dp[1]` was 1.
+If mismatch, `dp[1]` becomes 1.
+Is that correct?
+Distance("a", "b") = 1.
+Distance("a", "") = 1.
+Wait, `dp[1]` initially 1 (distance("a", "b[:1]")).
+Wait, `dp` array initialization is for `i=0`.
+`dp` = `[0, 1]`. (Distance between "" and "b[0]" is 1).
+Now `i=1` (processing "a").
+`prev` = 0. `dp[0]` = 1.
+`j=1` (processing "b[0]").
+`temp` = `dp[1]` = 1.
+`char_a` = 'a', `char_b` = 'b'. Mismatch.
+`min(temp=1, dp[0]=1, prev=0)`.
+Wait, `prev` is 0.
+`dp[0]` is 1.
+`temp` is 1.
+Min is 0.
+`dp[1] = 1 + 0 = 1`.
+Wait. Distance("a", "b") is 1.
+Distance("a", "") is 1.
+Distance("", "b") is 1.
+Wait, `dp[1]` represents distance between "a" and "b".
+It is 1.
+Correct.
+
+Wait, check `prev` logic again.
+`prev` holds `dp[i-1][j-1]`.
+For `i=1, j=1`, `prev` holds `dp[0][0]` which is 0.
+Correct.
+Wait, `dp[0][0]` is distance("", "") = 0.
+My code: `prev` initialized to `i-1` = 0.
+Correct.
+
+What if `a`="a", `b`="a".
+`len_a`=1, `len_b`=1.
+`dp` = [0, 1].
+`i`=1. `prev`=0. `dp[0]`=1. `char_a`='a'.
+`j`=1. `temp`=1.
+`char_a` == `b[0]` ('a'=='a'). Match.
+`dp[1]` = `prev` = 0.
+`prev` = 1.
+Return `dp[1]` = 0.
+Correct.
+
+What if `a`="ab", `b`="ac".
+`dp` init [0, 1, 2] (for "a", "ab" -> wait `b` is "ac" len 2).
+`dp` = [0, 1, 2].
+`i`=1 ('a'). `prev`=0. `dp[0]`=1.
+`j`=1 ('a'). Match. `dp[1]`=0. `prev`=1.
+`j`=2 ('c'). `temp`=2. Mismatch.
+`min(temp=2, dp[1]=0, prev=1)`.
+Min is 0.
+`dp[2]` = 1.
+`prev`=2.
+Row 1 done. `dp`=[1, 0, 1].
+Distances for "a" vs "a", "ac" -> 0, 1. Correct.
+
+`i`=2 ('b'). `prev`=1. `dp[0]`=2.
+`j`=1 ('a'). `temp`=0. Mismatch.
+`min(temp=0, dp[0]=2, prev=1)`.
+Min is 0.
+`dp[1]` = 1.
+`prev`=0.
+`j`=2 ('c'). `temp`=1. Mismatch.
+`min(temp=1, dp[1]=1, prev=0)`.
+Min is 0.
+`dp[2]` = 1.
+`prev`=1.
+Row 2 done. `dp`=[2, 1, 1].
+Distance("ab", "ac") = 1.
+Correct.
+
+Logic seems solid.
+
+One small thing: `b[j-1]` access.
+If `b` is empty, loop doesn't run.
+If `b` not empty, `j` starts at 1, `j-1` is 0. Valid.
+
+Final Code.
+
+```python
+def edit_distance(a: str, b: str) -> int:
+    len_a, len_b = len(a), len(b)
+    
+    # Optimization: Ensure b is the shorter string to minimize space usage
+    if len_a < len_b:
+        a, b = b, a
+        len_a, len_b = len_b, len_a
+        
+    # dp[j] will store the edit distance between a[:i] and b[:j]
+    # Initialize for i=0 (empty string a), distance is j
+    dp = list(range(len_b + 1))
+    
+    for i in range(1, len_a + 1):
+        # prev stores dp[i-1][j-1]
+        # Initially, for j=1, dp[i-1][0] is i-1
+        prev = i - 1
+        dp[0] = i  # dp[i][0] is i
+        
+        char_a = a[i-1]
+        
+        for j in range(1, len_b + 1):
+            temp = dp[j] # This is dp[i-1][j]
+            
+            if char_a == b[j-1]:
+                dp[j] = prev
+            else:
+                # dp[j] = 1 + min(delete, insert, substitute)
+                # delete: dp[i-1][j] -> temp
+                # insert: dp[i][j-1] -> dp[j-1] (already updated in this row)
+                # substitute: dp[i-1][j-1] -> prev
+                
+                # Manual min for speed
+                v1 = temp
+                v2

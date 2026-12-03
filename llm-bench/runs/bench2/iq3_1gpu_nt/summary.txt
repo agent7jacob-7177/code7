@@ -1,0 +1,15 @@
+CODING: 23/28 trials passed (82%), token-limit hits 0, avg 5s/trial
+  merge_intervals: 2/2
+  roman: 1/2  e.g. accepted IIV
+  lru_cache: 2/2
+  parse_duration: 1/2  e.g. ValueError: Invalid input
+  topo_sort: 2/2
+  edit_distance: 2/2
+  dijkstra: 0/2  e.g. AssertionError
+  spiral: 2/2
+  json_get: 2/2
+  token_bucket: 2/2
+  fix_binary_search: 2/2
+  word_ladder: 2/2
+  calculator: 1/2  e.g. ValueError: Missing operator before '(' at position 2
+  regex_match: 2/2

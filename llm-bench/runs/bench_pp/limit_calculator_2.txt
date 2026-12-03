@@ -1,0 +1,183 @@
+ Consumes. Recurses.
+    Sees 5. Returns 5.
+    Result -5. Correct.
+
+    What about `+-5`?
+    Tokens `OP(+)`, `OP(-)`, `NUM(5)`.
+    First `+` consumes. Recurses.
+    Sees `-`. Consumes. Recurses.
+    Sees 5. Returns 5.
+    Result -5. Correct.
+
+    Seems robust.
+
+    Double check: "malformed input ... '2 3'".
+    My code raises ValueError for '2 3'.
+    Double check: "Raise ValueError for malformed input (e.g. '1 +', '(1+2', '', '2 3')".
+    All covered.
+
+    One detail: The prompt asks for `evaluate(expr: str) -> float`.
+    The implementation should be clean.
+
+    ```python
+    import re
+
+    def evaluate(expr: str) -> float:
+        # Regex pattern to match numbers (integers and decimals) and operators/parentheses
+        # \d+\.\d* matches floats with digits before dot (e.g., 1., 1.2)
+        # \.\d+ matches floats starting with dot (e.g., .5)
+        # [0-9]+ matches integers
+        # [+\-*/()] matches operators and parentheses
+        token_pattern = r'(\d+\.\d*|\.\d+|[0-9]+|[+\-*/()])'
+        
+        # Validate that the expression only contains valid tokens and whitespace
+        # by removing all matched tokens and checking if anything non-whitespace remains
+        cleaned = re.sub(token_pattern, '', expr)
+        if cleaned.strip():
+            raise ValueError("Malformed input")
+            
+        # Extract tokens
+        tokens = re.findall(token_pattern, expr)
+        
+        if not tokens:
+            raise ValueError("Empty expression")
+            
+        # Convert string tokens to structured tokens (type, value)
+        parsed_tokens = []
+        for t in tokens:
+            if t in '+-*/()':
+                parsed_tokens.append(('OP', t))
+            else:
+                try:
+                    parsed_tokens.append(('NUM', float(t)))
+                except ValueError:
+                    raise ValueError("Malformed number")
+
+        # Parser state
+        idx = 0
+        n = len(parsed_tokens)
+        
+        def peek():
+            if idx < n:
+                return parsed_tokens[idx]
+            return None
+            
+        def consume():
+            nonlocal idx
+            t = peek()
+            if t is None:
+                raise ValueError("Unexpected end of expression")
+            idx += 1
+            return t
+
+        # Recursive Descent Parser functions based on grammar rules
+        
+        def parse_expr():
+            # Expression -> Term { (+|-) Term }
+            val = parse_term()
+            while True:
+                t = peek()
+                if t is None:
+                    break
+                type_, val_t = t
+                if type_ == 'OP' and val_t in '+-':
+                    consume() # consume operator
+                    rhs = parse_term()
+                    if val_t == '+':
+                        val += rhs
+                    else:
+                        val -= rhs
+                else:
+                    break
+            return val
+
+        def parse_term():
+            # Term -> Factor { (*|/) Factor }
+            val = parse_factor()
+            while True:
+                t = peek()
+                if t is None:
+                    break
+                type_, val_t = t
+                if type_ == 'OP' and val_t in '*/':
+                    consume() # consume operator
+                    rhs = parse_factor()
+                    if val_t == '*':
+                        val *= rhs
+                    else:
+                        if rhs == 0.0:
+                            raise ValueError("Division by zero")
+                        val /= rhs
+                else:
+                    break
+            return val
+
+        def parse_factor():
+            # Factor -> Number | ( Expr ) | UnaryOp Factor
+            t = peek()
+            if t is None:
+                raise ValueError("Unexpected end of expression")
+            
+            type_, val_t = t
+            
+            if type_ == 'NUM':
+                consume()
+                return val_t
+            elif type_ == 'OP' and val_t == '(':
+                consume() # consume '('
+                res = parse_expr()
+                close = peek()
+                if not close or close[0] != 'OP' or close[1] != ')':
+                    raise ValueError("Missing closing parenthesis")
+                consume() # consume ')'
+                return res
+            elif type_ == 'OP' and val_t == '-':
+                consume() # consume '-'
+                return -parse_factor()
+            elif type_ == 'OP' and val_t == '+':
+                consume() # consume '+'
+                return parse_factor()
+            else:
+                raise ValueError(f"Unexpected token {t}")
+
+        result = parse_expr()
+        
+        # Check if all tokens were consumed
+        if peek() is not None:
+            raise ValueError("Trailing characters")
+            
+        return result
+    ```
+    The logic seems complete.
+
+    One tiny check: `float('1.')` works? Yes, 1.0.
+    `float('.5')` works? Yes, 0.5.
+    `float('1.2.3')` -> Regex splits it, parser error.
+    
+    Wait, what if regex matches `1.` and leaves `.3`?
+    Input `1.2.3`.
+    Match `1.2` (indices 0-2). Wait, `1.2` is length 3. Indices 0,1,2.
+    String `1.2.3`.
+    Match `1.2`. Consumes chars 0,1,2.
+    Remaining string starts at index 3: `.3`.
+    Regex tries to match from index 3.
+    `\d+\.\d*` fails (no digit).
+    `\.\d+` matches `.3` (chars 3,4).
+    So tokens `['1.2', '.3']`.
+    Parser sees NUM, NUM -> Error.
+    
+    Wait, if input is `1.2.`.
+    Match `1.2`. Remaining `.`.
+    Regex fails to match `.`.
+    Tokens `['1.2']`.
+    Validation `re.sub` leaves `.`. Error.
+    
+    Looks consistent.
+
+    Final check on imports: `import re` is needed.
+
+    The prompt asks for a single code block.
+
+    One thing: The regex pattern `\d+\.\d*` might match `123` if dot is optional?
+    Wait, `\d+\.\d*` has literal dot `\.`. It requires a dot. So it won't match integer `123`.
+    `[0-9]+` matches integer `123`.

@@ -1,0 +1,232 @@
+r?
+   Irrelevant, heap maintains order.
+   
+   Wait, check if `result` append order?
+   Determined by pop order.
+   
+   Wait, check if `ValueError` is raised correctly.
+   Yes.
+   
+   Wait, check if imports are inside or outside?
+   Usually outside.
+   But user asked for "a single ```python code block containing the complete implementation".
+   So include imports.
+   
+   Wait, check if `graph` type hint is needed?
+   User provided signature.
+   I should keep it.
+   
+   Wait, check if `list` type hint is needed?
+   Python 3.9+ supports `list[str]`.
+   User used `dict[str, list[str]]`.
+   So assume Python 3.9+ or `from __future__ import annotations`.
+   But standard Python 3 code usually works with 3.9+.
+   If older, `List[str]` from `typing`.
+   But user wrote `list[str]`.
+   I will stick to user's syntax.
+   
+   Wait, check if `heapq` is available.
+   Standard library.
+   
+   Wait, check if `defaultdict` is used.
+   I used dict comprehension.
+   It's fine.
+   
+   Wait, check if `all_nodes` logic is robust.
+   `all_nodes = set(graph.keys())`
+   `for deps in graph.values(): all_nodes.update(deps)`
+   This works.
+   Alternatively:
+   `all_nodes = set(graph.keys()) | {dep for deps in graph.values() for dep in deps}`
+   Set comprehension might be slightly faster or cleaner?
+   `all_nodes = set(graph.keys())`
+   `all_nodes.update(dep for deps in graph.values() for dep in deps)`
+   This iterates once.
+   The loop `for deps in graph.values(): all_nodes.update(deps)` is also efficient.
+   
+   Wait, `graph.values()` returns a view. Iterating is fast.
+   
+   Wait, check if `graph` is empty.
+   `graph.keys()` empty. `graph.values()` empty.
+   `all_nodes` empty.
+   Returns `[]`.
+   Correct.
+   
+   Wait, check if `graph` has keys but empty values.
+   `{'A': []}`.
+   `all_nodes` `{'A'}`.
+   `in_degree` `{'A': 0}`.
+   Heap `['A']`.
+   Pop `A`.
+   Result `['A']`.
+   Correct.
+   
+   Wait, check if `graph` has keys with deps, but deps not in keys.
+   `{'A': ['B']}`.
+   `all_nodes` `{'A', 'B'}`.
+   `in_degree` `{'A': 1, 'B': 0}`.
+   Heap `['B']`.
+   Pop `B`.
+   Result `['B']`.
+   Neighbor `A`.
+   `in_degree['A']` -> 0. Push `A`.
+   Pop `A`.
+   Result `['B', 'A']`.
+   Correct.
+   
+   Wait, check if `graph` has keys with deps, and deps are in keys.
+   `{'A': ['B'], 'B': []}`.
+   `all_nodes` `{'A', 'B'}`.
+   `in_degree` `{'A': 1, 'B': 0}`.
+   Heap `['B']`.
+   Pop `B`.
+   Result `['B']`.
+   Neighbor `A`.
+   `in_degree['A']` -> 0. Push `A`.
+   Pop `A`.
+   Result `['B', 'A']`.
+   Correct.
+   
+   Wait, check if `graph` has keys with deps, and deps are in keys, but deps have deps.
+   `{'A': ['B'], 'B': ['C'], 'C': []}`.
+   `all_nodes` `{'A', 'B', 'C'}`.
+   `in_degree` `{'A': 1, 'B': 1, 'C': 0}`.
+   Heap `['C']`.
+   Pop `C`.
+   Result `['C']`.
+   Neighbor `B`.
+   `in_degree['B']` -> 0. Push `B`.
+   Heap `['B']`.
+   Pop `B`.
+   Result `['C', 'B']`.
+   Neighbor `A`.
+   `in_degree['A']` -> 0. Push `A`.
+   Heap `['A']`.
+   Pop `A`.
+   Result `['C', 'B', 'A']`.
+   Correct.
+   
+   Wait, check alphabetical tie breaking in chain.
+   `{'B': ['A'], 'A': []}`.
+   Wait, `B` depends on `A`.
+   `all_nodes` `{'A', 'B'}`.
+   `in_degree` `{'A': 0, 'B': 1}`.
+   Heap `['A']`.
+   Pop `A`.
+   Result `['A']`.
+   Neighbor `B`.
+   `in_degree['B']` -> 0. Push `B`.
+   Pop `B`.
+   Result `['A', 'B']`.
+   Correct.
+   
+   Wait, `{'A': ['B'], 'B': []}`.
+   `A` depends on `B`.
+   `all_nodes` `{'A', 'B'}`.
+   `in_degree` `{'A': 1, 'B': 0}`.
+   Heap `['B']`.
+   Pop `B`.
+   Result `['B']`.
+   Neighbor `A`.
+   `in_degree['A']` -> 0. Push `A`.
+   Pop `A`.
+   Result `['B', 'A']`.
+   Correct.
+   
+   Wait, `{'C': ['A'], 'B': []}`.
+   `C` depends on `A`. `B` independent.
+   `all_nodes` `{'A', 'B', 'C'}`.
+   `in_degree` `{'A': 0, 'B': 0, 'C': 1}`.
+   Heap `['A', 'B']`.
+   Pop `A`.
+   Result `['A']`.
+   Neighbor `C`.
+   `in_degree['C']` -> 0. Push `C`.
+   Heap `['B', 'C']`.
+   Pop `B`.
+   Result `['A', 'B']`.
+   Neighbor `[]`.
+   Heap `['C']`.
+   Pop `C`.
+   Result `['A', 'B', 'C']`.
+   Wait, `B` < `C`.
+   So `B` popped before `C`.
+   Result `A, B, C`.
+   Dependencies: C depends on A. A before C. OK.
+   B independent.
+   Order `A, B, C` is valid.
+   Wait, if `B` was popped before `A`?
+   Heap `['A', 'B']`. `A` < `B`.
+   So `A` popped first.
+   So `B` cannot be popped before `A`.
+   So `B, A, C` is not possible?
+   Wait, `B` < `A`? No, `A` < `B`.
+   If `B` < `A` (e.g. `B`='A', `A`='B' - confusing).
+   Let's say nodes 'X', 'Y'. 'X' < 'Y'.
+   `graph = {'Y': ['X'], 'Z': []}`.
+   Y depends on X. Z independent.
+   Nodes X, Y, Z.
+   In-degrees: X:0, Y:1, Z:0.
+   Heap `['X', 'Z']`.
+   Pop `X`.
+   Result `['X']`.
+   Neighbor `Y`.
+   `in_degree['Y']` -> 0. Push `Y`.
+   Heap `['Y', 'Z']`.
+   Pop `Y` (Y < Z).
+   Result `['X', 'Y']`.
+   Neighbor `[]`.
+   Heap `['Z']`.
+   Pop `Z`.
+   Result `['X', 'Y', 'Z']`.
+   Wait, if `Z` < `Y`?
+   `graph = {'Z': ['X'], 'Y': []}`.
+   Z depends on X. Y independent.
+   Nodes X, Y, Z.
+   In-degrees: X:0, Z:1, Y:0.
+   Heap `['X', 'Y']`.
+   Pop `X`.
+   Result `['X']`.
+   Neighbor `Z`.
+   `in_degree['Z']` -> 0. Push `Z`.
+   Heap `['Y', 'Z']`.
+   Pop `Y` (Y < Z).
+   Result `['X', 'Y']`.
+   Neighbor `[]`.
+   Heap `['Z']`.
+   Pop `Z`.
+   Result `['X', 'Y', 'Z']`.
+   Wait, if `Z` < `Y`?
+   `graph = {'A': ['X'], 'B': []}`.
+   A depends on X. B independent.
+   Nodes X, A, B.
+   In-degrees: X:0, A:1, B:0.
+   Heap `['B', 'X']`. (B < X).
+   Pop `B`.
+   Result `['B']`.
+   Neighbor `[]`.
+   Heap `['X']`.
+   Pop `X`.
+   Result `['B', 'X']`.
+   Neighbor `A`.
+   `in_degree['A']` -> 0. Push `A`.
+   Heap `['A']`.
+   Pop `A`.
+   Result `['B', 'X', 'A']`.
+   Dependencies: A depends on X. X before A. OK.
+   B independent.
+   Order `B, X, A`.
+   Wait, if `A` < `B`?
+   `graph = {'A': ['X'], 'C': []}`.
+   A depends on X. C independent.
+   Nodes X, A, C.
+   In-degrees: X:0, A:1, C:0.
+   Heap `['C', 'X']`. (C < X).
+   Pop `C`.
+   Result `['C']`.
+   Neighbor `[]`.
+   Heap `['X']`.
+   Pop `X`.
+   Result `['C', 'X']`.
+   Neighbor `A`.
+   `in_degree['A']` -> 0. Push `

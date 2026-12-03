@@ -1,0 +1,188 @@
+(N)$.
+Accessing list items is fast.
+But `b[j-1]` on string is also optimized.
+Actually, for large strings, `b` as a string is stored compactly (in some implementations), but in Python it's an object.
+Indexing returns a string of length 1.
+It creates a new object? No, single character strings are interned usually?
+Maybe not all.
+But creating $10^6$ small string objects might trigger GC overhead.
+However, for 1000 chars, it's fine.
+If strings were 10,000, maybe optimization needed.
+But prompt says 1000.
+
+I'll stick to string indexing. It's standard.
+
+One final check: The problem statement says "handle strings of 1000 characters in a few seconds".
+My solution is $O(N^2)$ which is $10^6$ ops.
+Even with overhead, it's < 1 sec.
+
+I will output the code now.
+
+```python
+def edit_distance(a: str, b: str) -> int:
+    m, n = len(a), len(b)
+    
+    # Handle empty strings
+    if m == 0: return n
+    if n == 0: return m
+    
+    # Optimization for identical strings
+    if a == b: return 0
+    
+    # Optimize space complexity by ensuring the inner loop iterates over the shorter string.
+    # The DP table size will be proportional to len(b) + 1.
+    if m < n:
+        a, b = b, a
+        m, n = n, m
+        
+    # Initialize DP array for the previous row (row 0).
+    # dp[j] represents the edit distance between empty string 'a' and b[:j].
+    dp = list(range(n + 1))
+    
+    # Iterate over each character of string a
+    for i in range(1, m + 1):
+        # prev_diag stores the value of dp[i-1][j-1] (diagonal element from previous row).
+        # Initially for j=1, this is dp[i-1][0], which corresponds to distance between a[:i-1] and "".
+        prev_diag = dp[0]
+        
+        # Update the first element of the current row: distance between a[:i] and empty string b.
+        dp[0] = i
+        
+        char_a = a[i-1]
+        
+        # Iterate over each character of string b
+        for j in range(1, n + 1):
+            temp = dp[j]  # Save the value from the previous row (dp[i-1][j]) before overwrite.
+            
+            if char_a == b[j-1]:
+                # Characters match: no operation needed, distance is same as diagonal.
+                val = prev_diag
+            else:
+                # Characters differ: cost is 1 + min(delete, insert, substitute).
+                # delete: temp (dp[i-1][j]) -> removing char from a
+                # insert: dp[j-1] (dp[i][j-1]) -> adding char to a (already updated in current row)
+                # substitute: prev_diag (dp[i-1][j-1]) -> replacing char in a
+                
+                # Inline min calculation for performance
+                d = temp
+                if dp[j-1] < d:
+                    d = dp[j-1]
+                if prev_diag < d:
+                    d = prev_diag
+                val = 1 + d
+            
+            # Update prev_diag for the next column iteration.
+            # It must hold the value of dp[i-1][j], which was saved in 'temp'.
+            prev_diag = temp
+            
+            # Update the current cell in the DP array.
+            dp[j] = val
+
+    return dp[n]
+```
+Wait, I noticed a comment in my thought process: "Initially for j=1, this is dp[i-1][0], which corresponds to distance between a[:i-1] and ''."
+Yes, `dp[0]` before update is `i-1`. `a[:i-1]` vs `""` distance is `i-1`. Correct.
+
+One detail: `range(1, n + 1)` creates an iterator.
+Inside loop `b[j-1]` accesses string.
+Seems good.
+
+Double check: "no tests, no example usage".
+Just the function.
+
+Final check on efficiency.
+Using `min()` function inside loop is slower than `if` checks. I used `if` checks.
+Swapping lists or reusing list? Reusing list `dp` in place. Very efficient.
+Space $O(N)$.
+Time $O(MN)$.
+
+One possible micro-optimization:
+Local variable lookup is faster than global.
+Function scope variables are fast.
+`dp` is local. `b` is local.
+It should be fast enough.
+
+```python
+def edit_distance(a: str, b: str) -> int:
+    m, n = len(a), len(b)
+    
+    if m == 0: return n
+    if n == 0: return m
+    
+    if a == b: return 0
+    
+    if m < n:
+        a, b = b, a
+        m, n = n, m
+        
+    dp = list(range(n + 1))
+    
+    for i in range(1, m + 1):
+        prev_diag = dp[0]
+        dp[0] = i
+        char_a = a[i-1]
+        
+        for j in range(1, n + 1):
+            temp = dp[j]
+            
+            if char_a == b[j-1]:
+                val = prev_diag
+            else:
+                d = temp
+                if dp[j-1] < d:
+                    d = dp[j-1]
+                if prev_diag < d:
+                    d = prev_diag
+                val = 1 + d
+            
+            prev_diag = temp
+            dp[j] = val
+
+    return dp[n]
+```
+This looks perfect.
+
+Wait, `b[j-1]` inside inner loop.
+If `n` is large, this is repeated access.
+But `b` is constant in outer loop.
+Maybe hoist `b` access?
+No, we need specific index.
+It's fine.
+
+One extremely minor optimization:
+`range_obj = range(1, n + 1)` outside inner loop?
+Python handles it well.
+Or just keep as is.
+
+I'm confident.
+
+Final check on the problem statement "handle strings of 1000 characters in a few seconds".
+With $N=1000$, $10^6$ iterations.
+In pure Python, this might take around 0.2-0.4 seconds.
+If strict time limit (e.g. < 0.1s), might need C-extension or different algo, but "few seconds" is generous.
+
+I will provide the code now.
+
+One detail: The prompt asks for `edit_distance(a: str, b: str) -> int`.
+My function signature matches.
+
+```python
+def edit_distance(a: str, b: str) -> int:
+    m, n = len(a), len(b)
+    
+    # Base cases
+    if m == 0: return n
+    if n == 0: return m
+    
+    # Optimization for identical strings
+    if a == b: return 0
+    
+    # Ensure the inner loop iterates over the shorter string to minimize space complexity.
+    # The DP table size will be proportional to len(b) + 1.
+    if m < n:
+        a, b = b, a
+        m, n = n, m
+        
+    # Initialize DP array for the previous row (row 0).
+    # dp[j] represents the edit distance between empty string 'a' and b[:j].
+   

@@ -1,0 +1,10 @@
+CODING: 9/18 trials passed (50%), token-limit hits 9, avg 133s/trial
+  roman: 2/2
+  parse_duration: 0/2  e.g. NameError: name 'parse_duration' is not defined
+  topo_sort: 2/2
+  edit_distance: 0/2  e.g. NameError: name 'edit_distance' is not defined
+  json_get: 1/2  e.g. NameError: name 'json_get' is not defined
+  token_bucket: 2/2
+  word_ladder: 1/2  e.g. NameError: name 'ladder_length' is not defined
+  calculator: 0/2  e.g. NameError: name 'evaluate' is not defined
+  regex_match: 1/2  e.g. NameError: name 'is_match' is not defined

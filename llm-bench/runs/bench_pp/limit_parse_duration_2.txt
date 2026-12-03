@@ -1,0 +1,174 @@
+ in a separate optional group.
+    pattern = r'^(\d+d)?(\d+h)?(\d+m)?(\d+s)?$'
+    
+    match = re.fullmatch(pattern, s)
+    
+    if not match:
+        raise ValueError(f"Invalid format: {s}")
+        
+    total_seconds = 0
+    
+    # Extract groups. Each group is either None (if not present) or a string like "1d".
+    days_str = match.group(1)
+    hours_str = match.group(2)
+    minutes_str = match.group(3)
+    seconds_str = match.group(4)
+    
+    if days_str:
+        total_seconds += int(days_str[:-1]) * 86400
+    if hours_str:
+        total_seconds += int(hours_str[:-1]) * 3600
+    if minutes_str:
+        total_seconds += int(minutes_str[:-1]) * 60
+    if seconds_str:
+        total_seconds += int(seconds_str[:-1])
+        
+    return total_seconds
+```
+    Wait, I can make it slightly more compact by iterating, but this is very readable.
+    
+    One check: "Reply with a single ```python code block containing the complete implementation".
+    I will provide exactly that.
+
+    Let's refine the error message or just raise ValueError. The prompt says "Raise ValueError for anything else". It doesn't specify message content.
+    
+    Wait, `re.fullmatch` might not be available in some strict environments?
+    Actually, checking Python docs, `re.fullmatch` was added in 3.4. It is very standard now.
+    However, writing a custom parser is also easy and removes dependency on regex version quirks (though none expected).
+    But regex is the most "Pythonic" way for this specific pattern matching task.
+    
+    I'll stick with regex.
+
+    Wait, is there any ambiguity about "non-negative integer"?
+    If input is `00h`, it's valid? Yes. `int('00')` is 0.
+    If input is `+1h`? `\d+` won't match `+`. Fails. Correct (not standard integer format usually, and prompt examples don't show `+`).
+    
+    Final check: `parse_duration('1h30m')` -> 5400.
+    `parse_duration('45s')` -> 45.
+    `parse_duration('1d2h3m4s')` -> 86400 + 7200 + 180 + 4 = 93784.
+    `parse_duration('0s')` -> 0.
+    
+    Invalid:
+    `''` -> ValueError.
+    `'1x'` -> ValueError.
+    `'30m1h'` -> ValueError.
+    `'1h1h'` -> ValueError.
+    `'h'` -> ValueError.
+    `'1.5h'` -> ValueError.
+    `'-1h'` -> ValueError.
+    `' 1h'` -> ValueError.
+    
+    All seem covered.
+
+    One tiny thing: The prompt says "units d, h, m, s". Case sensitivity?
+    Examples use lowercase. Prompt uses lowercase. I assume case sensitive. Regex is case sensitive.
+    
+    Code looks ready.
+
+```python
+import re
+
+def parse_duration(s: str) -> int:
+    if not s:
+        raise ValueError("Empty string is not a valid duration")
+    
+    # Regex pattern to validate the format:
+    # ^                  Start of string
+    # (\d+d)?            Optional group for days (digits followed by 'd')
+    # (\d+h)?            Optional group for hours (digits followed by 'h')
+    # (\d+m)?            Optional group for minutes (digits followed by 'm')
+    # (\d+s)?$           Optional group for seconds (digits followed by 's') at end of string
+    #
+    # Constraints:
+    # - Non-negative integer: \d+ matches digits only.
+    # - Units d, h, m, s: Literal characters.
+    # - At most once: Each unit type is in a distinct optional group.
+    # - Order d, h, m, s: Groups are ordered sequentially.
+    # - No spaces: Anchors and pattern structure prevent spaces.
+    pattern = r'^(\d+d)?(\d+h)?(\d+m)?(\d+s)?$'
+    
+    match = re.fullmatch(pattern, s)
+    
+    if not match:
+        raise ValueError(f"Invalid duration format: '{s}'")
+        
+    total_seconds = 0
+    
+    # Process days (Group 1)
+    days_part = match.group(1)
+    if days_part:
+        total_seconds += int(days_part[:-1]) * 86400
+        
+    # Process hours (Group 2)
+    hours_part = match.group(2)
+    if hours_part:
+        total_seconds += int(hours_part[:-1]) * 3600
+        
+    # Process minutes (Group 3)
+    minutes_part = match.group(3)
+    if minutes_part:
+        total_seconds += int(minutes_part[:-1]) * 60
+        
+    # Process seconds (Group 4)
+    seconds_part = match.group(4)
+    if seconds_part:
+        total_seconds += int(seconds_part[:-1])
+        
+    return total_seconds
+```
+    I will remove comments to keep it clean, or keep them for clarity. The prompt doesn't restrict comments.
+    I'll provide a clean version.
+
+    Wait, `re.fullmatch` returns a match object. `match.group(1)` returns the captured group or `None`.
+    If `days_part` is `None`, `if days_part:` is False. Correct.
+    If `days_part` is `"0d"`, it is truthy. `int("0")` is 0. Correct.
+    
+    Wait, what if `days_part` is `"1d"`? `int("1")` is 1. Correct.
+    
+    Is there any case where `match.group(1)` returns empty string `""`?
+    No, because `\d+` requires at least one digit. So captured string length >= 2.
+    Wait, if regex group is optional `?`, and it doesn't match, `group()` returns `None`.
+    If it matches, it captures the text.
+    So it's never empty string.
+    
+    Looks solid.
+
+    One final check: "no spaces".
+    Input `"1h 2m"`.
+    Regex: `^(\d+d)?` -> None. `(\d+h)?` -> `1h`. `(\d+m)?` -> Needs digits. Space is not digit. Fails.
+    Wait, `\d+` fails on space. So group 3 matches empty?
+    If group 3 matches empty, pointer stays after `1h`.
+    String remaining ` 2m`.
+    Group 4 (`s`) tries to match. Space != digit. Fails. Empty.
+    End `$`. Pointer not at end. Fails.
+    Correct.
+
+    Input `"1h\t2m"`. Tab is not digit. Fails. Correct.
+
+    I am confident.
+
+```python
+import re
+
+def parse_duration(s: str) -> int:
+    if not s:
+        raise ValueError("Empty string")
+
+    pattern = r'^(\d+d)?(\d+h)?(\d+m)?(\d+s)?$'
+    
+    match = re.fullmatch(pattern, s)
+    
+    if not match:
+        raise ValueError(f"Invalid format: {s}")
+        
+    total_seconds = 0
+    
+    days_str = match.group(1)
+    if days_str:
+        total_seconds += int(days_str[:-1]) * 86400
+        
+    hours_str = match.group(2)
+    if hours_str:
+        total_seconds += int(hours_str[:-1]) * 3600
+        
+    minutes_str = match.group(

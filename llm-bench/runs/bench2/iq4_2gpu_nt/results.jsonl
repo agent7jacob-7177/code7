@@ -1,0 +1,28 @@
+{"ts": "10:01:39", "suite": "coding", "case": "merge_intervals", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 2.4, "completion_tokens": 164, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:01:41", "suite": "coding", "case": "merge_intervals", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 1.9, "completion_tokens": 143, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:01:58", "suite": "coding", "case": "roman", "run": 1, "passed": false, "note": "accepted IIV", "llm_calls": 1, "seconds": 16.1, "completion_tokens": 1210, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:02:14", "suite": "coding", "case": "roman", "run": 2, "passed": false, "note": "ValueError: Invalid Roman numeral: 'IV'", "llm_calls": 1, "seconds": 16.5, "completion_tokens": 1241, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:02:21", "suite": "coding", "case": "lru_cache", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 6.7, "completion_tokens": 496, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:02:28", "suite": "coding", "case": "lru_cache", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 7.0, "completion_tokens": 526, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:02:34", "suite": "coding", "case": "parse_duration", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 6.4, "completion_tokens": 473, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:02:44", "suite": "coding", "case": "parse_duration", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 9.4, "completion_tokens": 709, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:02:53", "suite": "coding", "case": "topo_sort", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 9.2, "completion_tokens": 686, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:00", "suite": "coding", "case": "topo_sort", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 7.0, "completion_tokens": 523, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:04", "suite": "coding", "case": "edit_distance", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 3.9, "completion_tokens": 286, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:08", "suite": "coding", "case": "edit_distance", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 4.6, "completion_tokens": 341, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:16", "suite": "coding", "case": "dijkstra", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 7.8, "completion_tokens": 580, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:25", "suite": "coding", "case": "dijkstra", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 8.9, "completion_tokens": 669, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:29", "suite": "coding", "case": "spiral", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 3.6, "completion_tokens": 268, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:32", "suite": "coding", "case": "spiral", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 3.5, "completion_tokens": 262, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:39", "suite": "coding", "case": "json_get", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 7.1, "completion_tokens": 530, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:46", "suite": "coding", "case": "json_get", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 6.3, "completion_tokens": 471, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:48", "suite": "coding", "case": "token_bucket", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 2.5, "completion_tokens": 178, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:51", "suite": "coding", "case": "token_bucket", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 2.6, "completion_tokens": 195, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:53", "suite": "coding", "case": "fix_binary_search", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 1.6, "completion_tokens": 111, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:54", "suite": "coding", "case": "fix_binary_search", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 1.5, "completion_tokens": 111, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:03:59", "suite": "coding", "case": "word_ladder", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 4.7, "completion_tokens": 348, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:04:02", "suite": "coding", "case": "word_ladder", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 3.3, "completion_tokens": 242, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:04:20", "suite": "coding", "case": "calculator", "run": 1, "passed": false, "note": "ValueError: Unexpected operator: -", "llm_calls": 1, "seconds": 17.8, "completion_tokens": 1335, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:04:40", "suite": "coding", "case": "calculator", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 20.0, "completion_tokens": 1510, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:04:46", "suite": "coding", "case": "regex_match", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 6.2, "completion_tokens": 459, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "10:04:53", "suite": "coding", "case": "regex_match", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 6.5, "completion_tokens": 485, "hit_token_limit": 0, "bad_tool_json": 0}

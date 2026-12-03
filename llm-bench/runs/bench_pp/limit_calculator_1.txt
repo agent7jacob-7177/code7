@@ -1,0 +1,161 @@
+sume. Call `parse_factor` (right).
+      Right side `parse_factor` sees `EOF`. Raises ValueError.
+    Correct.
+
+    **Checking `/ 2` again.**
+    Tokens: `OP('/')`, `NUM(2)`, `EOF`.
+    `parse_expression` -> `parse_term` -> `parse_factor`.
+    Sees `OP('/')`. Not NUM, not -, not (.
+    Raises ValueError("Unexpected token...").
+    Correct.
+
+    **Checking `-` again.**
+    Tokens: `OP('-')`, `EOF`.
+    `parse_factor` sees `-`. Consumes. Recurses.
+      Inner `parse_factor` sees EOF. Raises ValueError.
+    Correct.
+
+    **Checking `( )` again.**
+    Tokens: `(`, `)`, `EOF`.
+    Factor sees `(`. Consumes. Calls `parse_expression`.
+      Expression -> Term -> Factor. Sees `)`. Not valid factor. Raises ValueError.
+    Correct.
+
+    **Checking `()` again.**
+    Tokens: `(`, `)`, `EOF`. Same as above.
+
+    **Checking `((` again.**
+    Tokens: `(`, `(`, `EOF`.
+    Factor sees `(`. Consumes. Calls `parse_expression`.
+      Inner Factor sees `(`. Consumes. Calls `parse_expression`.
+        Inner-inner Factor sees EOF. Raises ValueError.
+    Correct.
+
+    **Checking `))` again.**
+    Tokens: `)`, `)`, `EOF`.
+    Factor sees `)`. Not valid. Raises ValueError.
+    Correct.
+
+    **Checking `1.2.3` again.**
+    Tokenizer raises ValueError on float conversion.
+    Correct.
+
+    **Checking `1e2` again.**
+    Tokenizer raises ValueError on 'e'.
+    Correct.
+
+    **One detail:** The prompt asks for "integers and decimals".
+    Does `1.` count? Yes, decimal representation.
+    Does `.5` count? Yes.
+    
+    **Code Structure Finalization:**
+    I will put everything in one block.
+    I'll use a simple inner class or just functional approach. Functional is fine since it's a single function call scope.
+
+    Wait, `consume` needs to handle the tuple structure correctly.
+    My code: `tok = tokens[pos]`. `tok` is a tuple `(type, value)`.
+    Check: `if expected_type is not None and tok[0] != expected_type:`
+    This works.
+
+    **One small fix:**
+    In `parse_factor`, checking for `(`.
+    `elif curr[0] == 'OP' and curr[1] == '(':`
+    Wait, `curr` is the result of `peek()`. `peek()` returns `tokens[pos]`.
+    If `tokens` has tuples, `curr` is a tuple.
+    So `curr[0]` is type, `curr[1]` is value.
+    My logic holds.
+
+    **Wait, in `parse_expression` loop:**
+    `if curr[0] == 'OP' and curr[1] in ('+', '-'):`
+    This assumes operators are stored as `('OP', char)`.
+    Yes, tokenizer does: `tokens.append(('OP', char))`.
+    
+    **Wait, in `parse_term` loop:**
+    `if curr[0] == 'OP' and curr[1] in ('*', '/'):`
+    Same assumption.
+
+    **Wait, in `consume`:**
+    `tok = tokens[pos]` -> tuple.
+    `if expected_type is not None and tok[0] != expected_type:`
+    This checks the first element of tuple.
+    If I call `consume('EOF')`, it checks `tok[0] == 'EOF'`.
+    Wait, my EOF token is `('EOF', None)`. So type is 'EOF'. Correct.
+    
+    **Wait, in `parse_factor` check for NUM:**
+    `if curr[0] == 'NUM':`
+    Token is `('NUM', val)`. Type is 'NUM'. Correct.
+
+    **Wait, in `consume` usage:**
+    `op_type = consume()[1]`
+    `consume()` returns the tuple `(type, value)`. `[1]` gets value.
+    Wait, `consume()` logic:
+    `tok = tokens[pos]`
+    ... check ...
+    `pos += 1`
+    `return tok`
+    Yes, returns tuple.
+    So `consume()[1]` is the operator char. Correct.
+
+    **Wait, in `parse_factor` for unary minus:**
+    `val = parse_factor()`
+    Returns float.
+    `return -val`. Correct.
+
+    **Wait, in `parse_factor` for parentheses:**
+    `val = parse_expression()`
+    Returns float.
+    Checks `peek()[0] != 'OP' or peek()[1] != ')'`.
+    If match, `consume()`.
+    Returns `val`. Correct.
+
+    **One logic check on `parse_expression` loop condition.**
+    `while True:`
+    `curr = peek()`
+    `if curr[0] == 'OP' and curr[1] in ('+', '-'): ...`
+    What if `curr` is EOF? `curr[0]` is 'EOF'. Condition fails. Breaks. Correct.
+    What if `curr` is NUM? `curr[0]` is 'NUM'. Condition fails. Breaks. Correct.
+
+    **One logic check on `parse_term` loop condition.**
+    Similar. Correct.
+
+    **Error Handling:**
+    The prompt requires raising `ValueError`.
+    My code raises `ValueError` explicitly in tokenizer and parser.
+    It catches and re-raises?
+    Actually, just letting it bubble up is fine.
+    I'll remove the try-except block at the end of `evaluate` unless needed to wrap something. The parser functions raise ValueError directly.
+
+    **One potential issue:**
+    `consume()` raises ValueError if type mismatch.
+    But in `parse_factor`, we don't call `consume` with expected types usually, except for consuming operators or parens where we expect specific tokens.
+    Wait, `op_type = consume()[1]`. Here we don't check type. We just assume it's an operator because the `if` condition checked it. So safe.
+    In parenthesis: `consume()` consumes `)`. We checked `peek()[1] == ')'` before. Safe.
+    
+    **Wait, in `parse_expression`:**
+    `op_type = consume()[1]`
+    We verified `curr[1] in ('+', '-')`. So safe.
+
+    **Wait, in `parse_term`:**
+    `op_type = consume()[1]`
+    Verified `curr[1] in ('*', '/')`. Safe.
+
+    **Wait, in `parse_factor`:**
+    `consume()` for `-`.
+    We checked `curr[1] == '-'`. Safe.
+    `consume()` for `(`.
+    We checked `curr[1] == '('`. Safe.
+    `consume()` for `)`.
+    We checked `peek()[1] == ')'`. Safe.
+
+    **Wait, `parse_factor` base case:**
+    `if curr[0] == 'NUM': consume(); return curr[1]`
+    Safe.
+
+    **One edge case:** `tokens` list access out of bounds?
+    `peek()` accesses `tokens[pos]`.
+    Since we appended `EOF` at end, and parser only advances if token matches expected or logic dictates, `pos` should not exceed `len(tokens)-1` (the EOF index) unless logic is flawed.
+    Actually, if `parse_factor` sees EOF (unexpected), it raises ValueError. It doesn't call `peek()` again.
+    If `consume` is called, it increments `pos`.
+    If `pos` reaches end, next `peek()` would crash?
+    But we stop parsing when we hit EOF or unexpected token.
+    Wait, if input is valid

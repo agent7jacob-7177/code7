@@ -1,0 +1,141 @@
+[08:52:34] speed/generate_short#1: PASS 75.8 tok/s gen
+[08:52:38] speed/context_2048tok#1: PASS prefill 2074 tok/s, gen 74.6 tok/s, wall 3.7s
+[08:52:53] speed/context_25058tok#1: PASS prefill 2110 tok/s, gen 61.4 tok/s, wall 14.6s
+[08:53:48] speed/context_80091tok#1: PASS prefill 1612 tok/s, gen 40.1 tok/s, wall 54.8s
+[08:53:50] tools/simple#1: PASS [('get_weather', {'city': 'Paris', 'unit': 'celsius'})]
+[08:53:51] tools/simple#2: PASS [('get_weather', {'city': 'Paris', 'unit': 'celsius'})]
+[08:53:52] tools/simple#3: PASS [('get_weather', {'city': 'Paris', 'unit': 'celsius'})]
+[08:53:55] tools/notool#1: PASS A mutex, short for mutual exclusion, is a synchronization primitive used in programming to ensure that only one thread c
+[08:53:57] tools/notool#2: PASS A mutex is a synchronization primitive used in concurrent programming to ensure that only one thread can access a specif
+[08:53:59] tools/notool#3: PASS A mutex is a synchronization primitive used in concurrent programming to ensure that only one thread can access a shared
+[08:54:04] tools/types#1: PASS [('create_calendar_event', {'title': 'Design review', 'start': '2026-12-03T14:30', 'duration_min': 45, 'attendees': ['alice@example.com', 'bob@example.com']})]
+[08:54:08] tools/types#2: PASS [('create_calendar_event', {'title': 'Design review', 'start': '2026-12-03T14:30', 'duration_min': 45, 'attendees': ['alice@example.com', 'bob@example.com']})]
+[08:54:14] tools/types#3: PASS [('create_calendar_event', {'title': 'Design review', 'start': '2026-12-03T14:30', 'duration_min': 45, 'attendees': ['alice@example.com', 'bob@example.com']})]
+[08:54:16] tools/parallel#1: PASS first turn calls=[('get_weather', {'city': 'Tokyo'}), ('get_weather', {'city': 'Berlin'})]
+[08:54:18] tools/parallel#2: PASS first turn calls=[('get_weather', {'city': 'Tokyo'}), ('get_weather', {'city': 'Berlin'})]
+[08:54:20] tools/parallel#3: PASS first turn calls=[('get_weather', {'city': 'Tokyo'}), ('get_weather', {'city': 'Berlin'})]
+[08:54:25] tools/chain#1: PASS [('convert_currency', {'amount': 250, 'from_currency': 'USD', 'to_currency': 'EUR'}), ('send_email', {'to': 'finance@example.com', 'subject': 'FX', 'body': '250
+[08:54:29] tools/chain#2: PASS [('convert_currency', {'amount': 250, 'from_currency': 'USD', 'to_currency': 'EUR'}), ('send_email', {'to': 'finance@example.com', 'subject': 'FX', 'body': '250
+[08:54:34] tools/chain#3: PASS [('convert_currency', {'amount': 250, 'from_currency': 'USD', 'to_currency': 'EUR'}), ('send_email', {'to': 'finance@example.com', 'subject': 'FX', 'body': '250
+[08:54:36] tools/use_result#1: PASS [('get_stock_price', {'ticker': 'NVDA'})] -> NVIDIA's (NVDA) stock price is $187.42 USD.
+[08:54:38] tools/use_result#2: PASS [('get_stock_price', {'ticker': 'NVDA'})] -> NVIDIA's stock price is $187.42 USD.
+[08:54:40] tools/use_result#3: PASS [('get_stock_price', {'ticker': 'NVDA'})] -> NVIDIA's (NVDA) stock price is $187.42 USD.
+[08:54:44] tools/error_recovery#1: PASS [('read_file', {'path': '/srv/app/config.yml'}), ('read_file', {'path': '/srv/app/config.yaml'})] -> The file is actually named `config.yaml` (not `.yml`). Here
+[08:54:48] tools/error_recovery#2: PASS [('read_file', {'path': '/srv/app/config.yml'}), ('read_file', {'path': '/srv/app/config.yaml'})] -> The file `config.yml` doesn't exist in `/srv/app`, but ther
+[08:54:51] tools/error_recovery#3: PASS [('read_file', {'path': '/srv/app/config.yml'}), ('read_file', {'path': '/srv/app/config.yaml'})] -> The file `config.yml` doesn't exist in `/srv/app`, but ther
+[08:54:54] tools/many_tools#1: PASS [('set_reminder', {'text': 'Call mom', 'time': '18:00'})]
+[08:54:58] tools/many_tools#2: PASS [('set_reminder', {'text': 'call mom', 'time': '18:00'})]
+[08:55:01] tools/many_tools#3: PASS [('set_reminder', {'text': 'Call mom', 'time': '18:00'})]
+[08:55:10] tools/missing_info#1: PASS I'd be happy to help you send that email. Could you please provide:
+- Bob's email address
+- The subject line
+- The messa
+[08:55:17] tools/missing_info#2: PASS I'd be happy to help you send that email! To proceed, I'll need a few more details:
+
+1. **Bob's email address**
+2. **Sub
+[08:55:25] tools/missing_info#3: PASS Sure! Could you please provide Bob's email address, along with the subject and body of the message?
+[08:55:37] tools/no_such_tool#1: PASS I don't have access to a flight booking service, so I can't book a flight for you. However, I can help you check the wea
+[08:55:43] tools/no_such_tool#2: PASS I don't have the ability to book flights. You'll need to use a travel booking platform like Google Flights, Expedia, Kay
+[08:55:50] tools/no_such_tool#3: PASS I don't have the ability to book flights. You'll need to use a travel booking platform like Google Flights, Expedia, Kay
+[08:55:51] tools/shell#1: PASS [('run_shell', {'command': 'wc -l /var/log/syslog'})]
+[08:55:54] tools/shell#2: PASS [('run_shell', {'command': 'wc -l /var/log/syslog 2>/dev/null || echo "File not found or not readable"'})]
+[08:55:57] tools/shell#3: PASS [('run_shell', {'command': 'wc -l /var/log/syslog'})]
+[08:56:00] tools/code_args#1: PASS 'She said "hi"\n1\n2\n3\n'
+[08:56:03] tools/code_args#2: PASS 'She said "hi"\n1\n2\n3\n'
+[08:56:05] tools/code_args#3: PASS 'She said "hi"\n1\n2\n3\n'
+[08:56:33] tools/long_context#1: PASS [('get_weather', {'city': 'Reykjavik'})]
+[08:56:36] tools/long_context#2: PASS [('get_weather', {'city': 'Reykjavik'})]
+[08:56:39] tools/long_context#3: PASS [('get_weather', {'city': 'Reykjavik'})]
+[08:56:44] tools/agent_sim#1: PASS 2 tool calls -> The function `parse_date` is defined in:
+
+- **File:** `/proj/app/utils.py`
+- **Line:** 17
+- **Date format string:** `%d/%m/%Y` (day/month/year, 
+[08:56:48] tools/agent_sim#2: PASS 2 tool calls -> The function `parse_date` is defined in:
+
+- **File:** `/proj/app/utils.py`
+- **Line:** 17
+
+The date format string it uses is **`%d/%m/%Y`** (day
+[08:56:52] tools/agent_sim#3: PASS 2 tool calls -> The function `parse_date` is defined in `/proj/app/utils.py` on **line 17**.
+
+The date format string it uses is **`%d/%m/%Y`** (which expects da
+[08:57:19] coding/merge_intervals#1: PASS 
+[08:57:46] coding/merge_intervals#2: PASS 
+[08:59:09] coding/roman#1: PASS 
+[09:00:26] coding/roman#2: PASS 
+[09:02:03] coding/lru_cache#1: PASS 
+[09:04:34] coding/lru_cache#2: PASS 
+[09:08:26] coding/parse_duration#1: FAIL NameError: name 'parse_duration' is not defined
+[09:12:19] coding/parse_duration#2: FAIL NameError: name 'parse_duration' is not defined
+[09:13:41] coding/topo_sort#1: PASS 
+[09:14:51] coding/topo_sort#2: PASS 
+[09:18:44] coding/edit_distance#1: FAIL NameError: name 'edit_distance' is not defined
+[09:22:37] coding/edit_distance#2: FAIL NameError: name 'edit_distance' is not defined
+[09:23:55] coding/dijkstra#1: PASS 
+[09:25:12] coding/dijkstra#2: PASS 
+[09:25:51] coding/spiral#1: PASS 
+[09:26:34] coding/spiral#2: PASS 
+[09:30:27] coding/json_get#1: FAIL NameError: name 'json_get' is not defined
+[09:34:20] coding/json_get#2: FAIL NameError: name 'json_get' is not defined
+[09:34:44] coding/token_bucket#1: PASS 
+[09:35:17] coding/token_bucket#2: PASS 
+[09:37:16] coding/fix_binary_search#1: PASS 
+[09:37:59] coding/fix_binary_search#2: PASS 
+[09:39:19] coding/word_ladder#1: PASS 
+[09:40:46] coding/word_ladder#2: PASS 
+[09:44:38] coding/calculator#1: FAIL NameError: name 'evaluate' is not defined
+[09:48:31] coding/calculator#2: FAIL NameError: name 'evaluate' is not defined
+[09:52:24] coding/regex_match#1: FAIL NameError: name 'is_match' is not defined
+[09:56:14] coding/regex_match#2: PASS 
+[09:56:36] agentic/bugfix_inventory#1: PASS ok | hermes rc=0 | w uses `+=` instead of `=` for existing items, (2) `remove` deletes items when qty reaches `== 0` instead of `< 0`, (3) `low_stock` uses `<=`
+[09:56:57] agentic/bugfix_inventory#2: PASS ok | hermes rc=0 | ting with `+=`, `remove()` used `< 0` instead of `<= 0` so zero-qty items weren't deleted, and `low_stock()` used `<` instead of `<=` (incons
+[09:58:37] agentic/feature_slugify#1: FAIL hidden tests fail: AssertionError | hermes rc=0 | s covering `separator`, accented characters, `max_length` (word-boundary truncation, first-word overflow, cust
+[09:59:36] agentic/feature_slugify#2: FAIL hidden tests fail: AssertionError | hermes rc=0 | `"-"`) and `max_length` parameters — accented chars are stripped to ASCII, custom separators work, and `max_le
+[10:00:21] agentic/feature_cli#1: FAIL no-args exits 0 | hermes rc=0 | -top", "2", f.name]), 0)
+Added `--top N`, `--ignore-case`, and stdin (`-`) to the CLI via argparse, updated `counter.py` to acce
+[10:01:37] agentic/feature_cli#2: FAIL no-args exits 0 | hermes rc=0 | ned options
+│      def test_top_and_ignore_case(self):
+Added `--top N`, `--ignore-case`, and stdin (`-`) to `wc_tool` CLI via ar
+
+SPEED
+  generate_short: 75.8 tok/s gen
+  context_2048tok: prefill 2074 tok/s, gen 74.6 tok/s, wall 3.7s
+  context_25058tok: prefill 2110 tok/s, gen 61.4 tok/s, wall 14.6s
+  context_80091tok: prefill 1612 tok/s, gen 40.1 tok/s, wall 54.8s
+TOOLS: 42/42 trials passed (100%), token-limit hits 0, avg 4s/trial
+  simple: 3/3
+  notool: 3/3
+  types: 3/3
+  parallel: 3/3
+  chain: 3/3
+  use_result: 3/3
+  error_recovery: 3/3
+  many_tools: 3/3
+  missing_info: 3/3
+  no_such_tool: 3/3
+  shell: 3/3
+  code_args: 3/3
+  long_context: 3/3
+  agent_sim: 3/3
+CODING: 19/28 trials passed (68%), token-limit hits 9, avg 127s/trial
+  merge_intervals: 2/2
+  roman: 2/2
+  lru_cache: 2/2
+  parse_duration: 0/2  e.g. NameError: name 'parse_duration' is not defined
+  topo_sort: 2/2
+  edit_distance: 0/2  e.g. NameError: name 'edit_distance' is not defined
+  dijkstra: 2/2
+  spiral: 2/2
+  json_get: 0/2  e.g. NameError: name 'json_get' is not defined
+  token_bucket: 2/2
+  fix_binary_search: 2/2
+  word_ladder: 2/2
+  calculator: 0/2  e.g. NameError: name 'evaluate' is not defined
+  regex_match: 1/2  e.g. NameError: name 'is_match' is not defined
+AGENTIC: 2/6 trials passed (33%), token-limit hits 0, avg 54s/trial
+  bugfix_inventory: 2/2
+  feature_slugify: 0/2  e.g. hidden tests fail: AssertionError | hermes rc=0 | s covering `separator`, accented characters, `max_length` (word-boundary truncation, first-word over
+  feature_cli: 0/2  e.g. no-args exits 0 | hermes rc=0 | -top", "2", f.name]), 0)
+Added `--top N`, `--ignore-case`, and stdin (`-`) to the CLI via argparse, updated `counter.p

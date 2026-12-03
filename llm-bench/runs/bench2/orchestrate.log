@@ -1,0 +1,14 @@
+[08:52:08] stopping qwen-server (IQ3, single GPU)
+[08:52:13] starting IQ4_XS on both GPUs
+[08:52:27] IQ4 up. load time + memory:
+0.12.637.261 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 131072, kv_unified = 'false'
+0, NVIDIA GeForce RTX 5060 Ti, 15105 MiB, 16311 MiB
+1, NVIDIA GeForce RTX 3050, 3819 MiB, 6144 MiB
+[08:52:27] run A: full suite (thinking on), IQ4 2-GPU
+[10:01:37] run B: coding thinking off, IQ4 2-GPU
+0, 15215 MiB, 62, 85.36 W
+1, 3839 MiB, 59, 53.79 W
+[10:04:58] restoring qwen-server (IQ3, 5060 Ti)
+[10:05:04] run C: coding thinking off, IQ3 1-GPU (full 14 for a fair comparison)
+[10:07:11] PCIe RxErr so far this boot: 678
+[10:07:11] done

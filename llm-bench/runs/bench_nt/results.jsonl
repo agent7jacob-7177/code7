@@ -1,0 +1,18 @@
+{"ts": "00:51:59", "suite": "coding", "case": "roman", "run": 1, "passed": false, "note": "accepted IIV", "llm_calls": 1, "seconds": 8.5, "completion_tokens": 934, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:52:07", "suite": "coding", "case": "roman", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 8.3, "completion_tokens": 916, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:52:10", "suite": "coding", "case": "parse_duration", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 3.2, "completion_tokens": 340, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:52:12", "suite": "coding", "case": "parse_duration", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 1.9, "completion_tokens": 203, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:52:16", "suite": "coding", "case": "topo_sort", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 3.9, "completion_tokens": 423, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:52:21", "suite": "coding", "case": "topo_sort", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 4.8, "completion_tokens": 524, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:52:24", "suite": "coding", "case": "edit_distance", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 3.4, "completion_tokens": 365, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:52:28", "suite": "coding", "case": "edit_distance", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 3.3, "completion_tokens": 363, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:52:33", "suite": "coding", "case": "json_get", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 5.0, "completion_tokens": 541, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:52:38", "suite": "coding", "case": "json_get", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 5.7, "completion_tokens": 625, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:52:40", "suite": "coding", "case": "token_bucket", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 1.5, "completion_tokens": 158, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:52:42", "suite": "coding", "case": "token_bucket", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 1.8, "completion_tokens": 190, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:52:51", "suite": "coding", "case": "word_ladder", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 9.0, "completion_tokens": 989, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:52:56", "suite": "coding", "case": "word_ladder", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 5.6, "completion_tokens": 618, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:53:13", "suite": "coding", "case": "calculator", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 16.3, "completion_tokens": 1797, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:53:24", "suite": "coding", "case": "calculator", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 11.3, "completion_tokens": 1243, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:53:28", "suite": "coding", "case": "regex_match", "run": 1, "passed": true, "note": "", "llm_calls": 1, "seconds": 4.3, "completion_tokens": 464, "hit_token_limit": 0, "bad_tool_json": 0}
+{"ts": "00:53:33", "suite": "coding", "case": "regex_match", "run": 2, "passed": true, "note": "", "llm_calls": 1, "seconds": 4.8, "completion_tokens": 521, "hit_token_limit": 0, "bad_tool_json": 0}
