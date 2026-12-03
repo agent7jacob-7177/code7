@@ -380,10 +380,10 @@ def cmd_notes(args):
             print("(no open notes)")
             return
         for r in rows:
-            proj = r["project"] if r["project"] else "->"
-            tid = r["task_id"] if r["task_id"] else "->"
-            body = (r["body"] or "")[:100]
-            print(f"{r['id']}N [{proj}] task #{tid} [{r['state']}] {_age(r['created_at'])} {r['created_by']}: {body}")
+            proj = r["project"] or "-"
+            tid = r["task_id"] or "-"
+            body = (r["body"] or "").strip().splitlines()[0][:100]
+            print(f"N{r['id']} [{proj}] task #{tid} {r['state']} {_age(r['created_at'])} {r['created_by']}: {body}")
     finally:
         conn.close()
 
@@ -461,12 +461,12 @@ def cmd_note_add(args):
     conn = _connect()
     try:
         result = conn.execute(
-            "SELECT note_add(%s, %s, %s, %s) AS v",
+            "SELECT note_add(p_actor => %s, p_body => %s, p_project => %s, p_task_id => %s::bigint) AS v",
             (actor, args.body, args.project, args.task),
         ).fetchone()["v"]
         print(result)
     except psycopg.errors.CheckViolation as e:
-        print(f"invalid:{e.__cause__.pgcode if hasattr(e.__cause__, 'pgcode') else 'check_violation'}")
+        print(e.diag.message_primary)
         sys.exit(1)
     finally:
         conn.close()

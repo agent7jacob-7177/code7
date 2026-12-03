@@ -61,8 +61,9 @@ def test_notes_list_shows_open(db, schema):
     nid2 = insert_note(db, project="test-proj", body="ingested", state="ingested", outcome="done")
     r = cli("notes", schema=schema)
     assert r.returncode == 0
-    assert "open note" in r.stdout
-    assert "ingested" not in r.stdout
+    assert r.stdout.startswith(f"N{nid1} [test-proj] task #- open ")
+    assert r.stdout.rstrip().endswith(": open note")
+    assert f"N{nid2} " not in r.stdout
 
 
 def test_notes_list_empty(db, schema):
@@ -197,4 +198,4 @@ def test_note_add_blank_body(db, schema):
     )
     r = cli("note-add", "--project", "proj-blank", "", schema=schema)
     assert r.returncode != 0
-    assert "invalid:" in r.stdout
+    assert r.stdout.strip() == "invalid:body"
