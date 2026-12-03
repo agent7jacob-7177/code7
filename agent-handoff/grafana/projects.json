@@ -8,7 +8,7 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 5,
+ "version": 6,
  "links": [
   {
    "title": "Task Desk (edit tasks)",
@@ -446,7 +446,9 @@
      "datasource": {
       "type": "prometheus",
       "uid": "admzqz4mp8v0ga"
-     }
+     },
+     "instant": true,
+     "range": false
     }
    ],
    "fieldConfig": {
@@ -514,7 +516,9 @@
      "datasource": {
       "type": "prometheus",
       "uid": "admzqz4mp8v0ga"
-     }
+     },
+     "instant": true,
+     "range": false
     }
    ],
    "fieldConfig": {
@@ -566,7 +570,9 @@
      "datasource": {
       "type": "prometheus",
       "uid": "admzqz4mp8v0ga"
-     }
+     },
+     "instant": true,
+     "range": false
     }
    ],
    "fieldConfig": {
@@ -634,7 +640,9 @@
      "datasource": {
       "type": "prometheus",
       "uid": "admzqz4mp8v0ga"
-     }
+     },
+     "instant": true,
+     "range": false
     }
    ],
    "fieldConfig": {
@@ -686,7 +694,9 @@
      "datasource": {
       "type": "prometheus",
       "uid": "admzqz4mp8v0ga"
-     }
+     },
+     "instant": false,
+     "range": true
     }
    ],
    "fieldConfig": {
