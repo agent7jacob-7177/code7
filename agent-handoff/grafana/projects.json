@@ -8,7 +8,7 @@
  ],
  "timezone": "browser",
  "schemaVersion": 39,
- "version": 4,
+ "version": 5,
  "links": [
   {
    "title": "Task Desk (edit tasks)",
@@ -411,13 +411,315 @@
    }
   },
   {
+   "id": 24,
+   "type": "row",
+   "title": "Claude Max quota",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 25,
+   "type": "gauge",
+   "title": "5-hour window used",
+   "description": "Share of the Claude Max subscription used (Claude Code on agent07 and agent7, and Hermes on the subscription). Read every 5 minutes from the endpoint behind Claude Code's /usage screen, which Anthropic does not document, so it may change. 100% means work pauses until the reset.",
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 4,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "admzqz4mp8v0ga"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "claude_max_utilization_percent{window=\"5h\"}",
+     "legendFormat": "",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "admzqz4mp8v0ga"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100,
+     "decimals": 0,
+     "noValue": "no data (lookup failing)",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56B870",
+        "value": null
+       },
+       {
+        "color": "#F0994A",
+        "value": 70
+       },
+       {
+        "color": "#EC5F6B",
+        "value": 90
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "showThresholdMarkers": true,
+    "showThresholdLabels": false
+   }
+  },
+  {
+   "id": 26,
+   "type": "stat",
+   "title": "5-hour resets in",
+   "description": "Time until this window starts over.",
+   "gridPos": {
+    "x": 4,
+    "y": 5,
+    "w": 4,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "admzqz4mp8v0ga"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "claude_max_resets_at_seconds{window=\"5h\"} - time()",
+     "legendFormat": "",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "admzqz4mp8v0ga"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "dtdurations",
+     "decimals": 0,
+     "noValue": "-",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#5B8FF9"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 27,
+   "type": "gauge",
+   "title": "Weekly window used",
+   "description": "Share of the Claude Max subscription used (Claude Code on agent07 and agent7, and Hermes on the subscription). Read every 5 minutes from the endpoint behind Claude Code's /usage screen, which Anthropic does not document, so it may change. 100% means work pauses until the reset.",
+   "gridPos": {
+    "x": 8,
+    "y": 5,
+    "w": 4,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "admzqz4mp8v0ga"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "claude_max_utilization_percent{window=\"7d\"}",
+     "legendFormat": "",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "admzqz4mp8v0ga"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100,
+     "decimals": 0,
+     "noValue": "no data (lookup failing)",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56B870",
+        "value": null
+       },
+       {
+        "color": "#F0994A",
+        "value": 70
+       },
+       {
+        "color": "#EC5F6B",
+        "value": 90
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "showThresholdMarkers": true,
+    "showThresholdLabels": false
+   }
+  },
+  {
+   "id": 28,
+   "type": "stat",
+   "title": "Weekly resets in",
+   "description": "Time until this window starts over.",
+   "gridPos": {
+    "x": 12,
+    "y": 5,
+    "w": 4,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "admzqz4mp8v0ga"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "claude_max_resets_at_seconds{window=\"7d\"} - time()",
+     "legendFormat": "",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "admzqz4mp8v0ga"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "dtdurations",
+     "decimals": 0,
+     "noValue": "-",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#5B8FF9"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 29,
+   "type": "timeseries",
+   "title": "Quota used over time",
+   "description": "Share of the Claude Max subscription used (Claude Code on agent07 and agent7, and Hermes on the subscription). Read every 5 minutes from the endpoint behind Claude Code's /usage screen, which Anthropic does not document, so it may change. 100% means work pauses until the reset.",
+   "gridPos": {
+    "x": 16,
+    "y": 5,
+    "w": 8,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "admzqz4mp8v0ga"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "claude_max_utilization_percent",
+     "legendFormat": "{{window}}",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "admzqz4mp8v0ga"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100,
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10,
+      "spanNulls": false
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   }
+  },
+  {
    "id": 7,
    "type": "row",
    "title": "Now and next",
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 4,
+    "y": 10,
     "w": 24,
     "h": 1
    },
@@ -430,7 +732,7 @@
    "description": "What is being worked on and by whom.",
    "gridPos": {
     "x": 0,
-    "y": 5,
+    "y": 11,
     "w": 24,
     "h": 6
    },
@@ -612,7 +914,7 @@
    "description": "\"now\" items are waiting on you today. \"later\" items are yours too, but something else has to finish first.",
    "gridPos": {
     "x": 0,
-    "y": 11,
+    "y": 17,
     "w": 12,
     "h": 8
    },
@@ -774,7 +1076,7 @@
    "description": "Ready to start, in the order they will be picked up.",
    "gridPos": {
     "x": 12,
-    "y": 11,
+    "y": 17,
     "w": 12,
     "h": 8
    },
@@ -924,7 +1226,7 @@
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 19,
+    "y": 25,
     "w": 24,
     "h": 1
    },
@@ -937,7 +1239,7 @@
    "description": "Tasks and admin items per project. Epics, gates and cancelled tasks are left out.",
    "gridPos": {
     "x": 0,
-    "y": 20,
+    "y": 26,
     "w": 12,
     "h": 8
    },
@@ -1114,7 +1416,7 @@
    "description": "",
    "gridPos": {
     "x": 12,
-    "y": 20,
+    "y": 26,
     "w": 12,
     "h": 8
    },
@@ -1170,7 +1472,7 @@
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 28,
+    "y": 34,
     "w": 24,
     "h": 1
    },
@@ -1183,7 +1485,7 @@
    "description": "Cost is the model cost of the task. Subscription value, not money billed; local models are $0; \"-\" means it was not measured.",
    "gridPos": {
     "x": 0,
-    "y": 29,
+    "y": 35,
     "w": 24,
     "h": 10
    },
@@ -1395,7 +1697,7 @@
    "description": "",
    "gridPos": {
     "x": 0,
-    "y": 39,
+    "y": 45,
     "w": 8,
     "h": 7
    },
@@ -1452,7 +1754,7 @@
    "description": "Tasks with a recorded cost. Subscription value, not money billed; local models are $0.",
    "gridPos": {
     "x": 8,
-    "y": 39,
+    "y": 45,
     "w": 10,
     "h": 7
    },
@@ -1560,7 +1862,7 @@
    "description": "Model cost of the tasks finished in the selected time range. On the Claude subscription this is the value used, not money billed. Local models count as $0.",
    "gridPos": {
     "x": 18,
-    "y": 39,
+    "y": 45,
     "w": 6,
     "h": 4
    },
@@ -1618,7 +1920,7 @@
    "description": "",
    "gridPos": {
     "x": 18,
-    "y": 43,
+    "y": 49,
     "w": 6,
     "h": 3
    },
@@ -1675,7 +1977,7 @@
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 46,
+    "y": 52,
     "w": 24,
     "h": 1
    },
@@ -1688,7 +1990,7 @@
    "description": "",
    "gridPos": {
     "x": 0,
-    "y": 47,
+    "y": 53,
     "w": 12,
     "h": 9
    },
@@ -1838,7 +2140,7 @@
    "description": "Tasks that stopped without finishing. Retry, finish by hand or cancel them.",
    "gridPos": {
     "x": 12,
-    "y": 47,
+    "y": 53,
     "w": 12,
     "h": 9
    },
@@ -2034,7 +2336,7 @@
    "description": "",
    "gridPos": {
     "x": 0,
-    "y": 56,
+    "y": 62,
     "w": 24,
     "h": 9
    },
