@@ -216,6 +216,21 @@ Use `hermes chat ... --source tool` in `INBOX_CMD`: those sessions stay out of
 the user's session list. An unknown source such as `--source inbox` makes
 Hermes fail with `invalid_params` before any model call.
 
+## Stall watch (agent7, every 3 hours)
+
+`watch/stall_watch.py` runs on agent7 from the user timer `stall-watch.timer` (00:15, 03:15, ...).
+It needs no model: it queries `agent_tasks` and, when tasks have made no progress for 3 hours, sends
+ONE `chat_messages` row to agent07 listing them. agent07's inbox listener then checks each task
+read-only and records a verdict (FINE, DONE-NOT-CLOSED, STUCK, UNSURE) as a `stall_check` event,
+which shows in the task's history in Task Desk, and replies once to agent7.
+
+Stalled means: claimed/running for 3 h or with a heartbeat over 30 min old; queued for a dispatcher
+host that has nothing running; started by agent07-main with nothing since; or on hold for
+dependencies that have all finished. Items waiting on Jacob or a gate, and backlog nobody has
+started, are never reported. A task is reported again after 24 h if still stalled (state in
+`~/.local/state/stall_watch.json`). Try it with `STALL_WATCH_DRY_RUN=1`; tune with `STALL_HOURS`
+and `REPEAT_HOURS`. Deploy: copy the script to `~/.local/share/agent-handoff/watch/` on agent7.
+
 ## Tests
 
 ```sh
