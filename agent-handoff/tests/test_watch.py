@@ -164,3 +164,19 @@ def test_db_unreachable_alerts_after_two_runs_then_recovers(state_file):
     good = dict(os.environ, AGENT_TASK_WATCH_STATE=state_file, AGENT_TASK_SCHEMA=SCHEMA)
     assert "reachable again" in run(good).stdout
     assert run(good).stdout.strip() == ""
+
+
+def test_events_by_jacob_raise_no_alert(db, agent, state_file):
+    """A change Jacob made himself (Task Desk, actor jacob) is consumed silently; an agent's is reported."""
+    mine = enqueue(db, title="cancelled by jacob", brief="b")
+    db.execute("INSERT INTO agent_task_events (task_id, actor, kind, detail) VALUES (%s, 'jacob', 'cancelled', 'by hand')",
+               (mine,))
+    other = enqueue(db, title="cancelled by an agent", brief="b")
+    db.execute("INSERT INTO agent_task_events (task_id, actor, kind, detail) VALUES (%s, 'agent7', 'cancelled', 'no longer needed')",
+               (other,))
+
+    r = run_watcher(SCHEMA, state_file)
+    assert r.returncode == 0, r.stderr
+    assert f"Task #{other} cancelled" in r.stdout
+    assert f"#{mine}" not in r.stdout
+    assert run_watcher(SCHEMA, state_file).stdout.strip() == ""

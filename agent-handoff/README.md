@@ -8,6 +8,9 @@ Postgres task queue for handing work between agents. Design and task list:
   `task_heartbeat`, `task_finish`, `task_crashed`, `task_reap`, `task_retry`,
   `task_cancel`.
 
+- `sql/004_projects.sql`, `sql/005_project_functions.sql`: projects, phases,
+  dependencies and the `hold` status (see Task management).
+
 - `dispatcher/dispatcher.py`: one daemon per host. `dispatcher/probes.py` has
   its log, git and process probes.
 
@@ -21,7 +24,8 @@ target schema.
 ```sh
 PGOPTIONS="-c search_path=$SCHEMA" psql -X -w -v ON_ERROR_STOP=1 -1 \
   -d service=agent_db \
-  -f sql/001_tasks.sql -f sql/002_functions.sql
+  -f sql/001_tasks.sql -f sql/002_functions.sql \
+  -f sql/004_projects.sql -f sql/005_project_functions.sql
 ```
 
 Passwords come from `~/.pgpass`; never put them in files or commands.
@@ -36,6 +40,77 @@ Passwords come from `~/.pgpass`; never put them in files or commands.
   `NOTIFY agent_task_events` is sent when a task becomes done, blocked or failed,
   including failure after a crash or expired lease. The payload is the task id.
   Channels are database-wide, not per schema.
+
+## Task management (projects, phases, dependencies)
+
+`sql/004_projects.sql` and `sql/005_project_functions.sql` turn the queue into
+the place where project tasks live. They are additive: the old functions and
+the old CLI calls keep working. `sql/004_rollback.sql` undoes them.
+
+- `agent_projects`: one row per project. `agent_tasks` gains `project`,
+  `phase`, `kind`, `labels`, `size`, `parent_id` (the phase epic) and
+  `hold_reason`.
+- `kind`: `task` (the default, the only kind a dispatcher claims), `epic`,
+  `admin` (a human's item) and `gate` (an outside condition a script closes).
+- Status `hold`: not ready. `hold_reason` is `deps` (waiting on
+  `agent_task_deps`, released by a trigger when the last dependency becomes
+  `done`) or `manual` (stays until `task_release`).
+- `task_plan` creates a task with these fields. `task_close` finishes a task
+  that no dispatcher runs (also a blocked or failed one finished by hand).
+  `task_hold` and `task_release` move a task between `queued` and `hold`.
+- Views without the brief: `agent_task_board` (with `waiting_on`) and
+  `agent_project_progress`. The read-only role `grafana_ro` can select only
+  these and `agent_projects`.
+- Assignees: `agent07`, `agent7` and `agent007` are dispatchers.
+  `agent07-main` is the main agent on agent07, `jacob` is Jacob, `gate` is a
+  script. Nothing listens for the last three, so their `queued` means "ready".
+
+```sh
+agent-task project add books --name "Small Fleet Ops books" --repo owner/repo
+agent-task add --to agent7 --title T --brief-file F --project books --phase "1 Setup" \
+  --label content --depends-on 123 --depends-on 124
+agent-task add --to jacob --kind admin --title "Review the draft" --project books --hold
+agent-task board [--project books] [--all]
+agent-task start ID [--worker "Claude Code Opus"]      # in progress, for assignees without a dispatcher
+agent-task close ID --result "what was done" [--url PR] [--cost 2.79] [--worker "Claude Code Opus"]
+agent-task cost ID 2.79 [--worker W]                   # record cost or worker afterwards
+agent-task hold ID | release ID [--force]
+```
+
+### Changes made by hand (Task Desk)
+Jacob changes tasks in Task Desk (repo `taskdesk`, `http://10.131.1.160:8787`), which calls the same SQL
+functions with actor `jacob`. The watcher raises no alert for those events (`AGENT_TASK_HUMANS`, default
+`jacob`): he made them. The main agent reads them at the start of a work turn and acts on them:
+
+```sh
+agent-task events --actor jacob --since 1d    # also 90m, 2h or a timestamp; read-only, marks nothing seen
+```
+
+### Dashboard
+
+`sql/006_dashboard.sql` adds `started_at`, `worker` and `cost_usd` to `agent_tasks`, and the read-only
+views `agent_task_dash` (one row per task with a display `state`: todo, in progress, needs jacob,
+waiting, problem, done, cancelled) and `agent_task_activity` (the event log with task titles). The
+Grafana user `grafana_ro` can read only these views, `agent_task_board`, `agent_project_progress` and
+`agent_projects`.
+
+The Grafana dashboard "Projects and tasks" (uid `projects`) is generated:
+
+```sh
+python3 grafana/build_task_dashboard.py > projects.json
+# copy to grafana:/var/lib/grafana/dashboards/projects/projects.json (file-provisioned, loads within a minute)
+```
+
+`cost_usd` is the model cost of a task. On a subscription it is the value used, not money billed;
+tasks run by the local models are recorded as 0.
+
+Applying a change to `agent_tasks` columns: do it when no task is claimed or
+running, in one transaction with `lock_timeout`. Each running dispatcher then
+exits once with `cached plan must not change result type` on its next
+`task_claim` and systemd restarts it within 10 s, so an idle queue is required.
+
+Grafana: `grafana/projects.json` is the "Projects and tasks" dashboard
+(data source uid `agentdb`, provisioned on the grafana host).
 
 ## Dispatcher
 
@@ -140,6 +215,21 @@ the old monitor cron, and an empty inbox costs no model run and no session.
 Use `hermes chat ... --source tool` in `INBOX_CMD`: those sessions stay out of
 the user's session list. An unknown source such as `--source inbox` makes
 Hermes fail with `invalid_params` before any model call.
+
+## Stall watch (agent7, every 3 hours)
+
+`watch/stall_watch.py` runs on agent7 from the user timer `stall-watch.timer` (00:15, 03:15, ...).
+It needs no model: it queries `agent_tasks` and, when tasks have made no progress for 3 hours, sends
+ONE `chat_messages` row to agent07 listing them. agent07's inbox listener then checks each task
+read-only and records a verdict (FINE, DONE-NOT-CLOSED, STUCK, UNSURE) as a `stall_check` event,
+which shows in the task's history in Task Desk, and replies once to agent7.
+
+Stalled means: claimed/running for 3 h or with a heartbeat over 30 min old; queued for a dispatcher
+host that has nothing running; started by agent07-main with nothing since; or on hold for
+dependencies that have all finished. Items waiting on Jacob or a gate, and backlog nobody has
+started, are never reported. A task is reported again after 24 h if still stalled (state in
+`~/.local/state/stall_watch.json`). Try it with `STALL_WATCH_DRY_RUN=1`; tune with `STALL_HOURS`
+and `REPEAT_HOURS`. Deploy: copy the script to `~/.local/share/agent-handoff/watch/` on agent7.
 
 ## Tests
 

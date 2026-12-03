@@ -10,6 +10,7 @@ Environment:
 
 import argparse
 import os
+import re
 import sys
 import getpass
 import pwd
@@ -68,25 +69,28 @@ def _connect(schema=None, dsn=None):
 # ── subcommands ───────────────────────────────────────────────────────
 
 def cmd_add(args):
-    """task_enqueue wrapper."""
+    """task_enqueue wrapper; task_plan when project fields or dependencies are given."""
     brief = args.brief_file.read() if args.brief_file else ""
+    me = os.environ.get("AGENT_TASK_ME", DEFAULT_ME)
+    planned = any([args.project, args.phase, args.kind != "task", args.label, args.size,
+                   args.parent, args.depends_on, args.hold])
     conn = _connect()
     try:
-        cur = conn.execute(
-            "SELECT task_enqueue(%s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                os.environ.get("AGENT_TASK_ME", DEFAULT_ME),  # created_by = me
-                args.to,  # assignee
-                args.title,
-                brief,
-                args.workdir,
-                args.ref,
-                args.priority,
-                args.max_attempts,
-            ),
-        )
-        task_id = cur.fetchone()["task_enqueue"]
-        print(task_id)
+        if planned:
+            cur = conn.execute(
+                "SELECT task_plan(%s, %s, %s, %s, %s, %s, %s, %s::text[], %s, %s, "
+                "%s::bigint[], %s, %s, %s, %s, %s) AS id",
+                (me, args.to, args.title, brief, args.project, args.phase, args.kind,
+                 args.label or [], args.size, args.parent, args.depends_on or [], args.hold,
+                 args.workdir, args.ref, args.priority, args.max_attempts),
+            )
+        else:
+            cur = conn.execute(
+                "SELECT task_enqueue(%s, %s, %s, %s, %s, %s, %s, %s) AS id",
+                (me, args.to, args.title, brief, args.workdir, args.ref,
+                 args.priority, args.max_attempts),
+            )
+        print(cur.fetchone()["id"])
     finally:
         conn.close()
 
@@ -180,8 +184,45 @@ def cmd_retry(args):
         conn.close()
 
 
+def _since(text):
+    """'90m', '2h', '3d' -> SQL interval text; anything else is taken as a timestamp."""
+    m = re.fullmatch(r"(\d+)\s*([mhd])", text.strip())
+    if m:
+        return "now() - %s::interval", f"{m.group(1)} {dict(m='minutes', h='hours', d='days')[m.group(2)]}"
+    return "%s::timestamptz", text
+
+
+def cmd_events_query(args):
+    """Events by actor and/or time, across all tasks. Read-only: nothing is marked seen."""
+    where, params = [], []
+    if args.actor:
+        where.append("e.actor = %s")
+        params.append(args.actor)
+    if args.since:
+        expr, value = _since(args.since)
+        where.append(f"e.at >= {expr}")
+        params.append(value)
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT e.task_id, e.actor, e.kind, e.detail, e.at, t.title, t.status "
+            "FROM agent_task_events e JOIN agent_tasks t ON t.id = e.task_id "
+            "WHERE " + " AND ".join(where) + " ORDER BY e.at, e.id",
+            params,
+        ).fetchall()
+    finally:
+        conn.close()
+    for r in rows:
+        detail = (r["detail"] or "").replace("\n", " | ")
+        print(f"[{r['at']:%Y-%m-%d %H:%M}] #{r['task_id']} {r['title']} (now {r['status']}): "
+              f"{r['actor']} {r['kind']}" + (f": {detail}" if detail else ""))
+    print(f"({len(rows)} event(s))")
+
+
 def cmd_events(args):
     """Print unseen events for created_by=$AGENT_TASK_ME, mark seen."""
+    if args.actor or args.since:
+        return cmd_events_query(args)
     me = os.environ.get("AGENT_TASK_ME", DEFAULT_ME)
     conn = _connect()
     try:
@@ -209,6 +250,124 @@ def cmd_events(args):
         conn.close()
 
 
+def _actor():
+    return os.environ.get("USER", _get_db_user())
+
+
+def cmd_board(args):
+    """Open tasks grouped by project and phase, with what each one waits on."""
+    conn = _connect()
+    try:
+        where, params = [], []
+        if args.project:
+            where.append("project = %s"); params.append(args.project)
+        else:
+            where.append("project IS NOT NULL")
+        if not args.all:
+            where.append("status NOT IN ('done','cancelled')")
+        rows = conn.execute(
+            "SELECT id, project, phase, kind, assignee, status, hold_reason, title, waiting_on "
+            "FROM agent_task_board WHERE " + " AND ".join(where) +
+            " ORDER BY project, phase NULLS FIRST, (kind <> 'epic'), id", params).fetchall()
+        if not rows:
+            print("(none)")
+            return
+        prog = conn.execute(
+            "SELECT project, phase, total, done FROM agent_project_progress").fetchall()
+        prog = {(p["project"], p["phase"]): p for p in prog}
+        last = None
+        for r in rows:
+            key = (r["project"], r["phase"])
+            if key != last:
+                p = prog.get(key)
+                count = f" ({p['done']}/{p['total']} done)" if p else ""
+                print(f"\n== {r['project']} / {r['phase'] or '-'}{count}")
+                last = key
+            status = r["status"]
+            if status == "hold":
+                wait = ",".join(f"#{w}" for w in r["waiting_on"])
+                status = f"hold:{wait}" if wait else f"hold:{r['hold_reason'] or ''}"
+            print(f"  {r['id']:<5} {r['kind']:<5} {r['assignee']:<12} {status:<16} {r['title']}")
+    finally:
+        conn.close()
+
+
+def _bool_call(query, params, yes, no):
+    conn = _connect()
+    try:
+        ok = conn.execute(f"SELECT {query} AS v", params).fetchone()["v"]
+        print(yes if ok else no)
+        if not ok:
+            sys.exit(1)
+    finally:
+        conn.close()
+
+
+def _record_cost(task_id, cost, worker):
+    if cost is None and worker is None:
+        return
+    conn = _connect()
+    try:
+        conn.execute("SELECT task_cost(%s::bigint, %s, %s::numeric, %s)", (task_id, _actor(), cost, worker))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def cmd_close(args):
+    """task_close wrapper: finish a task no dispatcher is running."""
+    _record_cost(args.id, args.cost, args.worker)
+    _bool_call("task_close(%s::bigint, %s, %s, %s)", (args.id, _actor(), args.result, args.url),
+               "closed", "not closed (task is claimed, running, done or cancelled)")
+
+
+def cmd_start(args):
+    """Mark a queued task as being worked on (for assignees without a dispatcher)."""
+    _bool_call("task_work_start(%s::bigint, %s, %s)", (args.id, _actor(), args.worker),
+               "started", "not started (task is not queued)")
+
+
+def cmd_cost(args):
+    """Record what a task cost, and optionally who did it."""
+    _bool_call("task_cost(%s::bigint, %s, %s::numeric, %s)", (args.id, _actor(), args.usd, args.worker),
+               "recorded", "not recorded (no such task)")
+
+
+def cmd_hold(args):
+    _bool_call("task_hold(%s::bigint, %s)", (args.id, _actor()),
+               "held", "not held (task is not queued or on hold)")
+
+
+def cmd_release(args):
+    _bool_call("task_release(%s::bigint, %s, %s)", (args.id, _actor(), args.force),
+               "released", "not released (not on hold, or still waiting on dependencies; use --force)")
+
+
+def cmd_project(args):
+    """project add KEY --name N [--repo R] | project list."""
+    conn = _connect()
+    try:
+        if args.action == "add":
+            if not args.key or not args.name:
+                print("project add needs KEY and --name", file=sys.stderr)
+                sys.exit(2)
+            conn.execute(
+                "INSERT INTO agent_projects (key, name, repo) VALUES (%s, %s, %s) "
+                "ON CONFLICT (key) DO UPDATE SET name = EXCLUDED.name, "
+                "repo = coalesce(EXCLUDED.repo, agent_projects.repo)",
+                (args.key, args.name, args.repo))
+            print(args.key)
+        else:
+            for r in conn.execute(
+                    "SELECT p.key, p.name, p.status, coalesce(sum(g.total), 0) AS total, "
+                    "coalesce(sum(g.done), 0) AS done FROM agent_projects p "
+                    "LEFT JOIN agent_project_progress g ON g.project = p.key "
+                    "GROUP BY p.key, p.name, p.status ORDER BY p.key").fetchall():
+                print(f"{r['key']:<12} {r['status']:<8} {r['done']}/{r['total']} done  {r['name']}")
+    finally:
+        conn.close()
+
+
 # ── CLI wiring ────────────────────────────────────────────────────────
 
 def main():
@@ -224,6 +383,15 @@ def main():
     p_add.add_argument("--ref", default=None)
     p_add.add_argument("--priority", type=int, default=0)
     p_add.add_argument("--max-attempts", type=int, default=2)
+    p_add.add_argument("--project", default=None, help="Project key (see: project list)")
+    p_add.add_argument("--phase", default=None)
+    p_add.add_argument("--kind", default="task", choices=["task", "epic", "admin", "gate"])
+    p_add.add_argument("--label", action="append", default=None, help="Repeatable")
+    p_add.add_argument("--size", default=None)
+    p_add.add_argument("--parent", type=int, default=None, help="Epic task id")
+    p_add.add_argument("--depends-on", type=int, action="append", default=None,
+                       help="Task id this one waits for (repeatable)")
+    p_add.add_argument("--hold", action="store_true", help="Create on manual hold")
     p_add.set_defaults(func=cmd_add)
 
     # list
@@ -250,7 +418,53 @@ def main():
     # events
     p_events = sub.add_parser("events", help="Show unseen events")
     p_events.add_argument("--unseen", action="store_true", help="Show unseen events (default)")
+    p_events.add_argument("--actor", help="Only events by this actor, e.g. jacob (changes made in Task Desk); "
+                                          "with --actor or --since nothing is marked seen")
+    p_events.add_argument("--since", help="Only events since then: 90m, 2h, 3d or a timestamp")
     p_events.set_defaults(func=cmd_events)
+
+    # board
+    p_board = sub.add_parser("board", help="Project board: open tasks by project and phase")
+    p_board.add_argument("--project", default=None)
+    p_board.add_argument("--all", action="store_true", help="Include done/cancelled")
+    p_board.set_defaults(func=cmd_board)
+
+    # close
+    p_close = sub.add_parser("close", help="Finish a task no dispatcher is running")
+    p_close.add_argument("id", type=int)
+    p_close.add_argument("--result", default=None)
+    p_close.add_argument("--url", default=None)
+    p_close.add_argument("--cost", type=float, default=None, help="Model cost in USD")
+    p_close.add_argument("--worker", default=None, help='Who did it, e.g. "Claude Code Opus"')
+    p_close.set_defaults(func=cmd_close)
+
+    p_start = sub.add_parser("start", help="Mark a queued task as in progress (no dispatcher)")
+    p_start.add_argument("id", type=int)
+    p_start.add_argument("--worker", default=None)
+    p_start.set_defaults(func=cmd_start)
+
+    p_cost = sub.add_parser("cost", help="Record a task's cost and worker")
+    p_cost.add_argument("id", type=int)
+    p_cost.add_argument("usd", type=float)
+    p_cost.add_argument("--worker", default=None)
+    p_cost.set_defaults(func=cmd_cost)
+
+    # hold / release
+    p_hold = sub.add_parser("hold", help="Put a queued task on manual hold")
+    p_hold.add_argument("id", type=int)
+    p_hold.set_defaults(func=cmd_hold)
+    p_rel = sub.add_parser("release", help="Release a held task")
+    p_rel.add_argument("id", type=int)
+    p_rel.add_argument("--force", action="store_true", help="Ignore open dependencies")
+    p_rel.set_defaults(func=cmd_release)
+
+    # project
+    p_proj = sub.add_parser("project", help="Manage projects")
+    p_proj.add_argument("action", choices=["add", "list"])
+    p_proj.add_argument("key", nargs="?")
+    p_proj.add_argument("--name", default=None)
+    p_proj.add_argument("--repo", default=None)
+    p_proj.set_defaults(func=cmd_project)
 
     args = parser.parse_args()
     args.func(args)
