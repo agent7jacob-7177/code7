@@ -41,6 +41,7 @@ def ids(out):
 
 def test_stalled_cases(db, tmp_path):
     db.execute("CREATE TABLE IF NOT EXISTS chat_messages (identifier bigserial primary key, sender text, receiver text, message text, read_status boolean)")
+    db.execute("TRUNCATE chat_messages")  # test_inbox shares the schema and may leave rows
     # running 5 h with a fresh heartbeat: stalled; running 1 h: fine; running 1 h, heartbeat 40 min old: stalled
     long_run = task(db, "agent7", "running", 5, heartbeat_at="now()")
     event(db, long_run, "claimed", 5)
