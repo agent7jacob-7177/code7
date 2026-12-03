@@ -343,6 +343,135 @@ def cmd_release(args):
                "released", "not released (not on hold, or still waiting on dependencies; use --force)")
 
 
+def _age(dt):
+    """Return a human-readable age string like '12m', '3h', '2d'."""
+    now = datetime.now(timezone.utc)
+    secs = (now - dt).total_seconds()
+    if secs < 0:
+        secs = 0
+    days = int(secs // 86400)
+    if days >= 1:
+        return f"{days}d"
+    hours = int(secs // 3600)
+    if hours >= 1:
+        return f"{hours}h"
+    mins = int(secs // 60)
+    return f"{mins}m"
+
+
+def cmd_notes(args):
+    """List open notes, optionally filtered by project or including questions."""
+    conn = _connect()
+    try:
+        if args.project:
+            query = "SELECT id, project, task_id, state, created_by, body, created_at FROM agent_notes WHERE project = %s AND state IN ('open'"
+            params = [args.project]
+            if args.all:
+                query += ", 'question'"
+            query += ") ORDER BY updated_at"
+        else:
+            query = "SELECT id, project, task_id, state, created_by, body, created_at FROM agent_notes WHERE state IN ('open'"
+            params = []
+            if args.all:
+                query += ", 'question'"
+            query += ") ORDER BY updated_at"
+        rows = conn.execute(query, params).fetchall()
+        if not rows:
+            print("(no open notes)")
+            return
+        for r in rows:
+            proj = r["project"] if r["project"] else "->"
+            tid = r["task_id"] if r["task_id"] else "->"
+            body = (r["body"] or "")[:100]
+            print(f"{r['id']}N [{proj}] task #{tid} [{r['state']}] {_age(r['created_at'])} {r['created_by']}: {body}")
+    finally:
+        conn.close()
+
+
+def cmd_note(args):
+    """Show a note by ID, with context."""
+    conn = _connect()
+    try:
+        row = conn.execute(
+            "SELECT * FROM agent_notes WHERE id = %s", (args.id,)
+        ).fetchone()
+        if not row:
+            print(f"not found: note {args.id}", file=sys.stderr)
+            sys.exit(1)
+        print("=== Note ===")
+        for k in ("id", "project", "task_id", "body", "created_by", "created_at",
+                  "updated_at", "state", "question", "outcome", "task_ids",
+                  "ingested_at", "ingested_by"):
+            v = row.get(k)
+            if v is not None:
+                print(f"  {k}: {v}")
+        # Context: task or project
+        if row["task_id"] is not None:
+            t = conn.execute(
+                "SELECT id, status, title FROM agent_tasks WHERE id = %s", (row["task_id"],)
+            ).fetchone()
+            if t:
+                print(f"\nContext: task #{t['id']} {t['status']} {t['title']}")
+        elif row["project"] is not None:
+            p = conn.execute(
+                "SELECT key, name, status FROM agent_projects WHERE key = %s", (row["project"],)
+            ).fetchone()
+            if p:
+                print(f"\nContext: project {p['key']} {p['name']} {p['status']}")
+    finally:
+        conn.close()
+
+
+def cmd_note_ingest(args):
+    """Ingest a note, marking it as dealt with."""
+    actor = _actor()
+    conn = _connect()
+    try:
+        task_ids = list(args.task) if args.task else []
+        result = conn.execute(
+            "SELECT note_ingest(%s::bigint, %s, %s, %s::bigint[]) AS v",
+            (args.id, actor, args.outcome, task_ids),
+        ).fetchone()["v"]
+        print(result)
+        if result != "ok":
+            sys.exit(1)
+    finally:
+        conn.close()
+
+
+def cmd_note_ask(args):
+    """Ask the author about a note (sets state to 'question')."""
+    actor = _actor()
+    conn = _connect()
+    try:
+        result = conn.execute(
+            "SELECT note_question(%s::bigint, %s, %s) AS v",
+            (args.id, actor, args.question),
+        ).fetchone()["v"]
+        print(result)
+        if result != "ok":
+            sys.exit(1)
+    finally:
+        conn.close()
+
+
+def cmd_note_add(args):
+    """Add a project note or task comment."""
+    actor = _actor()
+    conn = _connect()
+    try:
+        result = conn.execute(
+            "SELECT note_add(%s, %s, %s, %s) AS v",
+            (actor, args.body, args.project, args.task),
+        ).fetchone()["v"]
+        print(result)
+    except psycopg.errors.CheckViolation as e:
+        print(f"invalid:{e.__cause__.pgcode if hasattr(e.__cause__, 'pgcode') else 'check_violation'}")
+        sys.exit(1)
+    finally:
+        conn.close()
+
+
 def cmd_project(args):
     """project add KEY --name N [--repo R] | project list."""
     conn = _connect()
@@ -457,6 +586,37 @@ def main():
     p_rel.add_argument("id", type=int)
     p_rel.add_argument("--force", action="store_true", help="Ignore open dependencies")
     p_rel.set_defaults(func=cmd_release)
+
+    # notes
+    p_notes = sub.add_parser("notes", help="List open notes")
+    p_notes.add_argument("--project", default=None, help="Filter by project key")
+    p_notes.add_argument("--all", action="store_true", help="Also show 'question' notes")
+    p_notes.set_defaults(func=cmd_notes)
+
+    # note
+    p_note = sub.add_parser("note", help="Show a note by ID")
+    p_note.add_argument("id", type=int)
+    p_note.set_defaults(func=cmd_note)
+
+    # note-ingest
+    p_ingest = sub.add_parser("note-ingest", help="Ingest a note (mark as dealt with)")
+    p_ingest.add_argument("id", type=int)
+    p_ingest.add_argument("--outcome", required=True)
+    p_ingest.add_argument("--task", type=int, action="append", default=None, help="Task id (repeatable)")
+    p_ingest.set_defaults(func=cmd_note_ingest)
+
+    # note-ask
+    p_ask = sub.add_parser("note-ask", help="Ask the author about a note")
+    p_ask.add_argument("id", type=int)
+    p_ask.add_argument("question")
+    p_ask.set_defaults(func=cmd_note_ask)
+
+    # note-add
+    p_add_note = sub.add_parser("note-add", help="Add a project note or task comment")
+    p_add_note.add_argument("body")
+    p_add_note.add_argument("--project", default=None, help="Project key")
+    p_add_note.add_argument("--task", type=int, default=None, help="Task id")
+    p_add_note.set_defaults(func=cmd_note_add)
 
     # project
     p_proj = sub.add_parser("project", help="Manage projects")

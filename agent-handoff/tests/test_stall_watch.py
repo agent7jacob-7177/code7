@@ -86,3 +86,17 @@ def test_stalled_cases(db, tmp_path):
     db.execute("UPDATE agent_tasks SET status = 'done' WHERE id = %s", (idle_q,))
     run(tmp_path)
     assert str(idle_q) not in json.load(open(tmp_path / "state.json"))
+
+
+def test_stall_watch_ignores_comment_events(db, tmp_path):
+    """A task with only comment events (and an older real event) is still stalled."""
+    db.execute("CREATE TABLE IF NOT EXISTS chat_messages (identifier bigserial primary key, sender text, receiver text, message text, read_status boolean)")
+    db.execute("TRUNCATE chat_messages")
+    # Task running for 5 h, claimed 5 h ago, then only comments since
+    tid = task(db, "agent7", "running", 5, heartbeat_at="now()")
+    event(db, tid, "claimed", 5)
+    # Recent comment events (should be ignored for stall detection)
+    event(db, tid, "commented", 1)
+    event(db, tid, "comment_edited", 1)
+    out = run(tmp_path, dry=True)
+    assert tid in ids(out), out
