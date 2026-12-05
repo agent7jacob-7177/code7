@@ -10,7 +10,7 @@ agent07. agent07's inbox listener then checks agent007 for other activity and po
 A message is sent again only after REPEAT_HOURS while agent007 stays up and idle; the state
 resets when agent007 is off or busy.
 
-Environment: PG_SERVICE (default agent_db), AGENT007_IP (10.131.1.178), IDLE_MIN (60),
+Environment: PG_SERVICE (default agent_db), AGENT007_IP (10.131.1.26), IDLE_MIN (60),
 REPEAT_HOURS (3), AGENT007_WATCH_STATE (~/.local/state/agent007_watch.json),
 AGENT007_WATCH_TO (agent07), AGENT007_WATCH_CHAT_TABLE (public.chat_messages),
 AGENT007_WATCH_DRY_RUN=1 prints the message instead of sending it, AGENT007_WATCH_UP=0/1
@@ -24,7 +24,7 @@ import sys
 import time
 
 SERVICE = os.environ.get("PG_SERVICE", "agent_db")
-IP = os.environ.get("AGENT007_IP", "10.131.1.178")
+IP = os.environ.get("AGENT007_IP", "10.131.1.26")
 IDLE_MIN = float(os.environ.get("IDLE_MIN", "60"))
 REPEAT_H = float(os.environ.get("REPEAT_HOURS", "3"))
 STATE = os.path.expanduser(os.environ.get("AGENT007_WATCH_STATE", "~/.local/state/agent007_watch.json"))
@@ -90,7 +90,7 @@ def main():
             "Please check it for other activity before powering it off: running emulators or Gradle, "
             "interactive SSH logins (`who`), the hold file ~/.hermes/agent007.hold on agent07 and what it "
             "names, and any lab test or task that uses agent007 (`agent-task board`). If nothing is using "
-            "it: ssh agent007@10.131.1.178 'sudo systemctl poweroff' (it is woken again automatically when "
+            "it: ssh agent007@10.131.1.26 'sudo systemctl poweroff' (it is woken again automatically when "
             "tasks are queued for it). Otherwise leave it on. Reply ONCE with what you found and did.")
     if DRY:
         print(text)

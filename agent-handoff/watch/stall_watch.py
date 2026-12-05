@@ -118,7 +118,7 @@ def message(rows):
         "Please check each task, ONE at a time, read-only. Do not retry, cancel, close, merge or edit anything.",
         "1. terminal: `agent-task show ID | tail -40` and `agent-task events ID | tail -15`.",
         "2. If the task or its result names a pull request or branch, terminal: `gh pr view URL --json state,mergedAt,statusCheckRollup --jq '{state,mergedAt}'`.",
-        "3. For a running task on agent7 or agent007: terminal `ssh agent7@10.131.1.219 'pgrep -af hermes | tail -3'` (agent007: agent007@10.131.1.178).",
+        "3. For a running task on agent7 or agent007: terminal `ssh agent7@10.131.1.30 'pgrep -af hermes | tail -3'` (agent007: agent007@10.131.1.26).",
         "4. Decide one verdict: FINE (it is moving or waiting for a good reason), DONE-NOT-CLOSED (the work is finished, the task was never closed), STUCK (nothing is happening), or UNSURE.",
         "5. mcp__postgres__execute_sql: INSERT INTO public.agent_task_events (task_id, actor, kind, detail) VALUES (ID, 'agent07', 'stall_check', '<VERDICT>: <one sentence with the evidence>');",
         "Then reply ONCE to this message with one line per task: #ID VERDICT evidence.",
