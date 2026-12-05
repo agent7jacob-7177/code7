@@ -11,7 +11,7 @@ import os
 
 DS = {"type": "grafana-postgresql-datasource", "uid": "agentdb"}
 # Task Desk, the web interface for changing tasks (taskdesk repo); override with TASKDESK_URL.
-TASKDESK = os.environ.get("TASKDESK_URL", "http://10.131.1.160:8787")
+TASKDESK = os.environ.get("TASKDESK_URL", "http://10.131.1.40:8787")
 SCOPE = "project in ($project) and kind <> 'epic' and assignee <> 'smoke_nobody'"
 LINK = ("case when github_ref like '%/%#%' then 'https://github.com/' || replace(github_ref, '#', '/issues/') "
         "else result_url end as link")
